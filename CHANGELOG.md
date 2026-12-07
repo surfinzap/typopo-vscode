@@ -1,5 +1,11 @@
 # Changelog for Typopo VS Code extension
 
+## 2.3.1 // 2026-12-07
+
+### 📦️ Updates
+- Bump Typopo package to its latest version ([3.2.0](https://github.com/surfinzap/typopo/releases/tag/3.2.0))
+- Bump devDependencies to their latest versions
+
 ## 2.3.0 // 2026-10-11
 
 ### ✨ New features
