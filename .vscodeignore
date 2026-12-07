@@ -18,6 +18,7 @@ pnpm-lock.yaml
 .github/
 *.vsix
 CLAUDE.md
+AGENTS.md
 CODE_OF_CONDUCT.md
 assets/*.gif
 .claude/
