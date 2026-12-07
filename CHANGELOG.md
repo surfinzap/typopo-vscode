@@ -1,5 +1,7 @@
 # Changelog for Typopo VS Code extension
 
+## 2.3.1 // 2026
+
 ## 2.3.0 // 2026-10-11
 
 ### ✨ New features
