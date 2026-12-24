@@ -1,4 +1,5 @@
 import { fixTypos, TypopoLocale } from 'typopo';
+
 import { MdastNode } from '../types/remark';
 import type { TextReplacement, TypopoConfig } from './text-processor';
 

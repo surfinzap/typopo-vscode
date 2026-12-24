@@ -1,9 +1,10 @@
-import { describe, it, expect } from 'vitest';
-import { processMarkdownText } from '../../../processors/markdown-processor';
-import { TypopoConfig, applyReplacements } from '../../../processors/text-processor';
-import { rawTextProcessorTestSet } from '../../fixtures/test-data';
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { describe, expect, it } from 'vitest';
+
+import { processMarkdownText } from '../../../processors/markdown-processor';
+import { applyReplacements, TypopoConfig } from '../../../processors/text-processor';
+import { rawTextProcessorTestSet } from '../../fixtures/test-data';
 
 const defaultConfig: TypopoConfig = {
   removeLines: false,

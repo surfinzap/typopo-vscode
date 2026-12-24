@@ -1,14 +1,15 @@
-import { unified } from 'unified';
-import remarkParse from 'remark-parse';
-import remarkGfm from 'remark-gfm';
 import remarkFrontmatter from 'remark-frontmatter';
+import remarkGfm from 'remark-gfm';
 import remarkMdc from 'remark-mdc';
-import { visit } from 'unist-util-visit';
+import remarkParse from 'remark-parse';
 import { fixTypos, TypopoLocale } from 'typopo';
+import { unified } from 'unified';
+import { visit } from 'unist-util-visit';
+
 import { MdastNode } from '../types/remark';
-import type { TextReplacement, TypopoConfig } from './text-processor';
-import { collectMarkdownReplacements } from './markdown-processor';
 import { collectFrontmatterReplacements } from './frontmatter-processor';
+import { collectMarkdownReplacements } from './markdown-processor';
+import type { TextReplacement, TypopoConfig } from './text-processor';
 
 /**
  * Applies typopo to each ="value" pair inside a {attrs} block embedded in a raw text fragment.

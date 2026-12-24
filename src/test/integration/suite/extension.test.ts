@@ -1,11 +1,13 @@
-import * as assert from 'assert';
 import * as vscode from 'vscode';
-import { before, after, afterEach, describe, it } from 'mocha';
+
+import * as assert from 'assert';
 import { readFileSync } from 'fs';
+import { after, afterEach, before, describe, it } from 'mocha';
 import { join } from 'path';
+
 import {
-  rawTextProcessorTestSet,
   langConfigTestSet,
+  rawTextProcessorTestSet,
   removeLinesConfigTestSet,
 } from '../../fixtures/test-data';
 

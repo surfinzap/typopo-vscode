@@ -1,12 +1,13 @@
-import { unified } from 'unified';
-import remarkParse from 'remark-parse';
-import remarkGfm from 'remark-gfm';
 import remarkFrontmatter from 'remark-frontmatter';
-import { visit, SKIP } from 'unist-util-visit';
+import remarkGfm from 'remark-gfm';
+import remarkParse from 'remark-parse';
 import { fixTypos, TypopoLocale } from 'typopo';
+import { unified } from 'unified';
+import { SKIP, visit } from 'unist-util-visit';
+
 import { MdastNode } from '../types/remark';
-import type { TextReplacement, TypopoConfig } from './text-processor';
 import { collectFrontmatterReplacements } from './frontmatter-processor';
+import type { TextReplacement, TypopoConfig } from './text-processor';
 
 const PROCESSABLE_NODES = new Set([
   'paragraph',

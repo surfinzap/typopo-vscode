@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
+
 import { RawTextProcessor, TypopoConfig } from '../../../processors/text-processor';
 import { applyReplacements, TextReplacement } from '../../../processors/text-processor';
 import { rawTextProcessorTestSet } from '../../fixtures/test-data';

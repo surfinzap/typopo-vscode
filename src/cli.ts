@@ -9,6 +9,7 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { TypopoLocale } from 'typopo';
+
 import { processMdcText } from './processors/mdc-processor';
 import { applyReplacements, type TypopoConfig } from './processors/text-processor';
 

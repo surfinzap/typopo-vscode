@@ -24,5 +24,5 @@ pnpm test:integration                                   # Mocha inside VS Code; 
 ## What runs without you
 
 - The pre-commit hook (`.husky/pre-commit`) runs lint-staged: `eslint --fix` and `prettier --write` on staged `src/**/*.ts`, prettier on staged configs and `*.json`.
-- CI (`.github/workflows/test.yml`, on pull requests and pushes to `main`, Node 24, pnpm 10) runs `pnpm test`, then `npm pack` and checks that `dist/cli.cjs` is in it. Its lint covers fewer files than a local run (see `AGENTS.md`). `pnpm format` and the integration tests run nowhere unless you run them.
+- CI (`.github/workflows/test.yml`, on pull requests and pushes to `main`, Node 24, pnpm 10) runs `pnpm test`, then `npm pack` and checks that `dist/cli.cjs` is in it. `pnpm format` and the integration tests run nowhere unless you run them.
 - Publishing (`.github/workflows/publish.yml`, on a GitHub release, Node 24) publishes the `.vsix` to the Marketplace and Open VSX and the CLI to npm.

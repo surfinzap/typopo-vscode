@@ -1,8 +1,9 @@
-import { describe, it, expect } from 'vitest';
-import { processMdcText } from '../../../processors/mdc-processor';
-import { TypopoConfig, applyReplacements } from '../../../processors/text-processor';
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { describe, expect, it } from 'vitest';
+
+import { processMdcText } from '../../../processors/mdc-processor';
+import { applyReplacements, TypopoConfig } from '../../../processors/text-processor';
 
 const defaultConfig: TypopoConfig = {
   removeLines: false,

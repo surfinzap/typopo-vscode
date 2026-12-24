@@ -1,5 +1,6 @@
+import { fixTypos, TypopoLocale } from 'typopo';
 import type * as vscode from 'vscode';
-import { TypopoLocale, fixTypos } from 'typopo';
+
 import { processMdcText } from './mdc-processor';
 
 /**

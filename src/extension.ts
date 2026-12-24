@@ -1,9 +1,10 @@
 import * as vscode from 'vscode';
+
 import {
-  TypopoConfig,
-  TextProcessor,
   MarkdownProcessor,
   RawTextProcessor,
+  TextProcessor,
+  TypopoConfig,
 } from './processors/text-processor';
 import { processAndApplySelections } from './selection-helper';
 

@@ -106,8 +106,8 @@
     "test:unit:ui": "vitest --ui",
     "test:integration": "pnpm run build:dev && node ./out/test/integration/run-integration-tests.js",
     "pretest": "pnpm run build:dev && pnpm run lint",
-    "lint": "eslint src/**/*.ts",
-    "lint:fix": "eslint src/**/*.ts --fix",
+    "lint": "eslint \"src/**/*.ts\"",
+    "lint:fix": "eslint \"src/**/*.ts\" --fix",
     "format": "prettier --check \"src/**/*.ts\" \"*.config.{ts,mjs,js}\" \"*.json\"",
     "format:fix": "prettier --write \"src/**/*.ts\" \"*.config.{ts,mjs,js}\" \"*.json\"",
     "prepare": "husky"
@@ -126,7 +126,6 @@
   },
   "devDependencies": {
     "@huggingface/prettier-plugin-vertical-align": "^0.3.1",
-    "@trivago/prettier-plugin-sort-imports": "^7.0.0",
     "@types/mocha": "^10.0.10",
     "@types/node": "^25.9.13",
     "@types/unist": "^3.0.3",
@@ -138,6 +137,7 @@
     "esbuild": "^0.28.2",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-simple-import-sort": "^14.0.0",
     "glob": "^15.0.10",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.1",

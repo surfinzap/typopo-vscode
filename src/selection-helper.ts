@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
-import { TextProcessor, TypopoConfig, applyReplacements } from './processors/text-processor';
+
+import { applyReplacements, TextProcessor, TypopoConfig } from './processors/text-processor';
 
 /**
  * Process and apply typography fixes to all selections in the editor.

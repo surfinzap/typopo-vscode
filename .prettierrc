@@ -6,10 +6,6 @@
   "trailingComma": "es5",
   "alignInGroups": "always",
   "plugins": [
-    "@trivago/prettier-plugin-sort-imports",
     "@huggingface/prettier-plugin-vertical-align"
-  ],
-  "importOrder": ["^vscode$", "^@?\\w", "^[./]"],
-  "importOrderSeparation": true,
-  "importOrderSortSpecifiers": true
+  ]
 }
