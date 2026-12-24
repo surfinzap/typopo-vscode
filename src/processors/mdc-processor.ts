@@ -8,10 +8,10 @@ import { visit } from 'unist-util-visit';
 
 import { MdastNode } from '../types/remark';
 import { collectFrontmatterReplacements } from './frontmatter-processor';
-import { collectMarkdownReplacements } from './markdown-processor';
+import { collectMarkdownReplacements, PROCESSABLE_NODES } from './markdown-processor';
 import type { TextReplacement, TypopoConfig } from './text-processor';
 
-/** Fix each double-quoted value in the `{…}` block of an element token; braces, keys and bare flags stay */
+/** Fix the double-quoted values in the `{…}` block of an element token; braces, keys and bare flags stay */
 function fixPropsInBraces(
   text: string,
   language: TypopoLocale,
@@ -27,9 +27,11 @@ function fixPropsInBraces(
   const attrsText = text.substring(braceStart + 1, braceEnd);
   const after = text.substring(braceEnd);
 
-  const fixedAttrs = attrsText.replace(/"([^"]*)"/g, (_, value) => {
+  // A block component keeps the quotes inside a bound value such as :tags='["a"]'
+  const valueRegex = text.startsWith('::') ? /(=)"([^"]*)"/g : /()"([^"]*)"/g;
+  const fixedAttrs = attrsText.replace(valueRegex, (_, equals, value) => {
     const fixed = fixTypos(value, language, typopoConfig);
-    return `"${fixed}"`;
+    return `${equals}"${fixed}"`;
   });
 
   return before + fixedAttrs + after;
@@ -38,10 +40,14 @@ function fixPropsInBraces(
 /**
   Tell whether an element token holds component props
 
-  The two forms are `]{attrs}`, the end of `:badge[text]{attrs}`, and `:name{attrs}`, a component without bracket content. Markdown's own element tokens match neither.
+  The three forms are `]{attrs}`, the end of `:badge[text]{attrs}`, `:name{attrs}`, a component without bracket content, and `::name{attrs}`, the opening line of a block component. Markdown's own element tokens match none of them.
 */
 function isMdcPropToken(value: string): boolean {
-  return value.startsWith(']{') || (/^:[\w-]/.test(value) && value.includes('{'));
+  return (
+    value.startsWith(']{') ||
+    (/^:[\w-]/.test(value) && value.includes('{')) ||
+    /^::+[\w-][^\n]*\{/.test(value)
+  );
 }
 
 /**
@@ -86,7 +92,7 @@ function processContainerComponentProps(
 }
 
 /**
-  Collect the replacements for the string props of an inline component whose parent is not a paragraph
+  Collect the replacements for the string props of an inline component
 */
 function processStandaloneTextComponentProps(
   node: MdastNode,
@@ -130,11 +136,9 @@ function processStandaloneTextComponentProps(
   The editor and the CLI both enter here. Frontmatter values are collected by collectFrontmatterReplacements().
 
   Algorithm
-  [1] Fix the prose with collectMarkdownReplacements(). Props of an inline component in a paragraph are part of that paragraph's replacement, so they are fixed there as element tokens: a replacement of their own would overlap it.
-  [2] Fix the props that [1] does not replace: those of block components, and those of inline components whose parent is not a paragraph.
-
-  Assumptions and Limitations
-  An inline component directly in a heading, table cell or inline formatting is fixed by both steps. When its props need a change, the replacements overlap and garble the document.
+  [1] Fix the prose with collectMarkdownReplacements(). Props of a component inside a prose block (PROCESSABLE_NODES) are part of that block's replacement, so they are fixed there as element tokens: a replacement of their own would overlap it.
+      `# :icon{label="a..."}`, `- a\n\n  ::note{title="b..."}`
+  [2] Fix the props of the components that no prose block contains, such as a block component at the top level or an inline component alone in its slot.
 */
 export function processMdcText(
   documentText: string,
@@ -165,8 +169,19 @@ export function processMdcText(
     );
 
     // [2]
-    visit(ast, undefined, (node: MdastNode, _index: number | undefined, parent: any) => {
-      if (!node.position) return;
+    const inProse = new Set<MdastNode>();
+    visit(
+      ast,
+      (node: any) => PROCESSABLE_NODES.has(node.type),
+      (block: any) => {
+        visit(block, (node: any) => {
+          inProse.add(node);
+        });
+      }
+    );
+
+    visit(ast, undefined, (node: MdastNode) => {
+      if (!node.position || inProse.has(node)) return;
 
       if (node.type === 'containerComponent') {
         const propReps = processContainerComponentProps(
@@ -176,7 +191,7 @@ export function processMdcText(
           typopoConfig
         );
         replacements.push(...propReps);
-      } else if (node.type === 'textComponent' && parent?.type !== 'paragraph') {
+      } else if (node.type === 'textComponent') {
         const propReps = processStandaloneTextComponentProps(
           node,
           parseDocument,

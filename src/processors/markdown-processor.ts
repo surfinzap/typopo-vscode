@@ -9,7 +9,7 @@ import { MdastNode } from '../types/remark';
 import { collectFrontmatterReplacements } from './frontmatter-processor';
 import type { TextReplacement, TypopoConfig } from './text-processor';
 
-const PROCESSABLE_NODES = new Set([
+export const PROCESSABLE_NODES = new Set([
   'paragraph',
   'heading',
   'blockquote',

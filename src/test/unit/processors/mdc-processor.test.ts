@@ -158,6 +158,54 @@ describe('MDC Processor / Assertion Tests', () => {
     }
   });
 
+  describe('Component props inside a prose block (SHOULD change)', () => {
+    const testCases: Record<string, string> = {
+      // Inline component: heading, table cell, inline formatting, link
+      '# Title :icon{label="b..."} end\n\nNext.':          '# Title :icon{label="b…"} end\n\nNext.',
+      '| :icon{label="b..."} end |\n| - |\n\nNext.':
+        '| :icon{label="b…"} end |\n| - |\n\nNext.',
+      'Text *and :icon{label="c..."} here* end.\n\nNext.':
+        'Text *and :icon{label="c…"} here* end.\n\nNext.',
+      'Text [:icon{label="b..."}](u) end.\n\nNext.':
+        'Text [:icon{label="b…"}](u) end.\n\nNext.',
+
+      // Block component: list item, blockquote
+      '- a...\n\n  ::note{title="b..."}\n  c\n  ::\n\nNext.':
+        '- a…\n\n  ::note{title="b…"}\n  c\n  ::\n\nNext.',
+      '> a...\n>\n> ::note{title="b..."}\n> c\n> ::\n\nNext.':
+        '> a…\n>\n> ::note{title="b…"}\n> c\n> ::\n\nNext.',
+      '- ::note{title="a..."}\n  ::\n\nNext.':
+        '- ::note{title="a…"}\n  ::\n\nNext.',
+    };
+
+    for (const [input, expected] of Object.entries(testCases)) {
+      it(`should fix props once: ${input.substring(0, 60)}`, () => {
+        const result = applyReplacements(input, processMdcText(input, 'en-us', defaultConfig));
+        expect(result).toBe(expected);
+        expect(processMdcText(result, 'en-us', defaultConfig)).toEqual([]);
+      });
+    }
+
+    it('should keep a bound value of a block component in a list', () => {
+      const input = `- a\n\n  ::note{:tags='["b..."]'}\n  ::`;
+      expect(processMdcText(input, 'en-us', defaultConfig)).toEqual([]);
+    });
+  });
+
+  describe('Component props outside a prose block (SHOULD change)', () => {
+    const testCases: Record<string, string> = {
+      '::note\n:icon{label="a..."}\n::':    '::note\n:icon{label="a…"}\n::',
+      'a[^1]\n\n[^1]: :icon{label="b..."}': 'a[^1]\n\n[^1]: :icon{label="b…"}',
+    };
+
+    for (const [input, expected] of Object.entries(testCases)) {
+      it(`should fix props: ${input.substring(0, 60)}`, () => {
+        const result = applyReplacements(input, processMdcText(input, 'en-us', defaultConfig));
+        expect(result).toBe(expected);
+      });
+    }
+  });
+
   describe('Nested components (slot content SHOULD change)', () => {
     const testCases: Record<string, string> = {
       // Inner slot content processed; all :: delimiters preserved
