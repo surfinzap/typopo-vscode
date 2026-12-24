@@ -43,27 +43,29 @@ A new top-level file ships in the `.vsix` unless `.vscodeignore` lists it. `.npm
 
 | Path | Contents |
 | --- | --- |
-| `src/test/unit/` | Vitest, one file per processor, with snapshots in `__snapshots__/` |
+| `src/test/unit/` | Vitest, one file per processor |
 | `src/test/integration/` | Mocha inside a downloaded VS Code (`@vscode/test-electron`), run from `out/` |
 | `src/test/fixtures/` | `test-data.ts` and the `md-`/`mdc-` source and fixed documents |
 | `dist/` | esbuild output, gitignored |
 | `out/` | tsc output for the integration tests, gitignored |
-| `CHANGELOG.md` | `## X.Y.Z // YYYY-MM-DD`, then sections with an emoji heading (`### ✨ New features`, `### 🐛 Fixes`, `### 📦️ Updates`; reuse the ones already in the file) |
+| `CHANGELOG.md` | one section per version. Format and what goes in: `implementation.md` (*CHANGELOG*) |
 | `temp/` | gitignored scratch |
 
 ## Agent instructions
 
-`AGENTS.md` (loaded on every task; the local `CLAUDE.md` points at it), the rule files in `.claude/rules/` and the skills in `.claude/skills/` describe this repo. They restate source files and rot silently. When you change a file on the left, check the file on the right in the same change:
+`AGENTS.md` (loaded on every task; `CLAUDE.md` points at it), the rule files in `.claude/rules/` and the skills in `.claude/skills/` describe this repo. They restate source files and rot silently. When you change a file on the left, check the file on the right in the same change:
 
 | Changing | Check |
 | --- | --- |
-| the processor list in `src/extension.ts`, a processor's entry function | this file: *Where a change goes* |
-| `contributes.configuration` in `package.json`, `src/cli.ts` options | this file: *Registering new code* |
+| the processor list in `src/extension.ts`, a processor's entry function | this file: *Where a change goes*; `implementation.md`: *Extension or typopo library* and *Writing tests* |
+| `contributes.configuration` in `package.json`, `src/cli.ts` options | this file: *Registering new code*; for the CLI, `typopo-vs-release-notes`: `compare-examples.mjs` |
+| the layout of `src/test/` | this file: *Where everything else lives*; `implementation.md`: *Writing tests* |
+| `applyReplacements()` in `src/processors/text-processor.ts` | this file: *Where a change goes*; `implementation.md`: *Emitting replacements* |
 | `.vscodeignore`, `.npmignore`, `esbuild.config.mjs` | this file: *What ships where*; `AGENTS.md`: the opening paragraph |
 | `engines.vscode`, the `version` in `run-integration-tests.ts` | `AGENTS.md`: the `@types/vscode` gotcha; `typopo-vs-update-dependencies`: *Fixed exceptions* |
 | `package.json` scripts | `verification.md`; `typopo-vs-update-dependencies` (it runs the checks) |
-| `.husky/*`, `package.json` lint-staged, `.prettierrc`, `.editorconfig`, `eslint.config.mjs` | `verification.md`: *What runs without you* |
+| `.husky/*`, `package.json` lint-staged, `.prettierrc`, `.editorconfig`, `eslint.config.mjs` | `verification.md`: *What runs without you*; for `.prettierrc`, `comments.md`: *Running text, not hard wraps* |
 | `.github/workflows/*`, `pnpm-workspace.yaml` | `verification.md`: *What runs without you*; `AGENTS.md`: the lint and pnpm gotchas; `typopo-vs-update-dependencies`: the Node floor |
-| a rule or skill file renamed or added | the tables in `AGENTS.md` |
+| a rule or skill file renamed or added | the tables in `AGENTS.md`; the skills that read or name it |
 
 Verify each claim against the source, not against another document.

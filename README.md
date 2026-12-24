@@ -109,7 +109,7 @@ To try it without installing, run `pnpm dlx typopo-vscode --check README.md` (or
 
 ## Features
 
-Typopo fixes microtypography hiccups in five languages:
+Typopo fixes microtypography hiccups in:
 - English
 - German
 - Swiss German

@@ -28,7 +28,7 @@ pnpm test
 node .claude/skills/typopo-vs-update-dependencies/check-deps.mjs
 ```
 
-The baseline must pass **before** any bump; a red one is not the update's fault, so stop and report it. Note the test count. `pnpm format` fails on `package.json` on HEAD for a known reason (`verification.md`): record its baseline output so a new failure can be told apart.
+The baseline must pass **before** any bump; a red one is not the update's fault, so stop and report it. Note the test count.
 
 The helper is read-only and needs network and `ncu`. Show the owner its output once, unedited. It lists the CI Node versions, `engines.vscode` against `@types/vscode`, minor/patch bumps and majors (each with the target's `engines.node`), exact pins, and stale `minimumReleaseAgeExclude` entries.
 
@@ -50,7 +50,7 @@ A typopo bump is a user-facing change, not maintenance: it changes what the exte
 - Read its release notes (`https://github.com/surfinzap/typopo/releases/tag/<version>`) for every version between the two.
 - **A new locale** means the extension must offer it: follow *Registering new code → A new locale* in `.claude/rules/structure.md`. Propose those edits; the locale's description wording is the owner's call.
 - **A changed `fixTypos()` signature or `TypopoLocale` type** shows up in `pnpm test` (tsc). Fix the call sites in `src/processors/` and `src/cli.ts`.
-- **Changed output** shows up as failing assertions or snapshots. A changed expectation that matches the release notes is updated; anything else is a finding for the owner. Never update snapshots (`npx vitest run -u`) without reading the snapshot diff.
+- **Changed output** shows up as failing assertions. A changed expectation that matches the release notes is updated; anything else is a finding for the owner.
 
 ## 3. Verify
 
@@ -80,9 +80,9 @@ A major that changes what a tool covers or how it runs (esbuild, TypeScript, Vit
 
 ## 5. CHANGELOG
 
-Under the current unreleased version's section (`## X.Y.Z // …` at the top of `CHANGELOG.md`; if the top section is already released, ask the owner for the next version), in `### 📦️ Updates`, reusing the wording of earlier sections:
+Where the lines go, and what to do when the top version is already released: `.claude/rules/implementation.md` (*CHANGELOG*). The wording:
 
-- `- Bump Typopo package to its latest version ([X.Y.Z](https://github.com/surfinzap/typopo/releases/tag/X.Y.Z))`, if typopo moved. A new locale goes under `### ✨ New features` instead, as in 2.2.0.
+- `- Bump Typopo package to its latest version ([X.Y.Z](https://github.com/surfinzap/typopo/releases/tag/X.Y.Z))`, if typopo moved.
 - `- Bump devDependencies to their latest versions`, if anything else moved.
 
 ## 6. Report
