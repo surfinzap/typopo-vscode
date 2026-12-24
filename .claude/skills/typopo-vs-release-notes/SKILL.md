@@ -58,7 +58,7 @@ pnpm build
 node .claude/skills/typopo-vs-release-notes/compare-examples.mjs temp/release-cases.json
 ```
 
-The cases file is a JSON array of `["locale", "input"]`, with an optional third item for CLI flags: `["en-us", "---\ntitle: One...\n---\n", ["--frontmatter-keys", "title"]]`. The script downloads the last released command-line tool from npm, because `dist/` is not committed here, and runs it and the current build on every case. Pass a version as the second argument to compare against another release; the tool exists since 2.3.0.
+The cases file is a JSON array of `["locale", "input"]`, with an optional third item for CLI flags: `["en-us", "---\ntitle: One...\n---\n", ["--frontmatter-keys", "title"]]`. The script downloads the last released command-line tool from npm, because `dist/` is not committed here, and runs it and the current build on every case. Pass a version as the second argument to compare against another release; the tool exists since 2.3.0. A flag the released version does not know, such as one added in this release, stops the script with an error: leave those cases out, run them on `node dist/cli.cjs` alone, and say so in the report.
 
 Replace any example marked `UNCHANGED`: it does not show the fix. Copy the outputs from the script, never retype them; it prints a non-breaking space as `⍽`, which must be a real U+00A0 in the notes.
 

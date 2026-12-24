@@ -11,7 +11,10 @@ import { collectFrontmatterReplacements } from './frontmatter-processor';
 import { collectMarkdownReplacements, PROCESSABLE_NODES } from './markdown-processor';
 import type { TextReplacement, TypopoConfig } from './text-processor';
 
-/** Fix the double-quoted values in the `{…}` block of an element token; braces, keys and bare flags stay */
+// A single-quoted value holds bound data such as :tags='["a"]'. It is matched so that nothing inside it is taken for a prop, but has no value group.
+const PROP = /([^\s=]+)=(?:"([^"]*)"|'[^']*')/g;
+
+/** Fix the listed props in the `{…}` block of an element token */
 function fixPropsInBraces(
   text: string,
   language: TypopoLocale,
@@ -27,14 +30,40 @@ function fixPropsInBraces(
   const attrsText = text.substring(braceStart + 1, braceEnd);
   const after = text.substring(braceEnd);
 
-  // A block component keeps the quotes inside a bound value such as :tags='["a"]'
-  const valueRegex = text.startsWith('::') ? /(=)"([^"]*)"/g : /()"([^"]*)"/g;
-  const fixedAttrs = attrsText.replace(valueRegex, (_, equals, value) => {
-    const fixed = fixTypos(value, language, typopoConfig);
-    return `${equals}"${fixed}"`;
-  });
+  const fixedAttrs = attrsText.replace(PROP, (prop, name, value) =>
+    value && typopoConfig.componentProps?.includes(name)
+      ? `${name}="${fixTypos(value, language, typopoConfig)}"`
+      : prop
+  );
 
   return before + fixedAttrs + after;
+}
+
+/**
+  Collect the replacements for the listed props in the text between `{` and `}`
+
+  @param attrsOffset - where attrsText starts in the document
+*/
+function collectPropReplacements(
+  attrsText: string,
+  attrsOffset: number,
+  language: TypopoLocale,
+  typopoConfig: TypopoConfig
+): TextReplacement[] {
+  const replacements: TextReplacement[] = [];
+
+  for (const match of attrsText.matchAll(PROP)) {
+    const [, name, value] = match;
+    if (!value || !typopoConfig.componentProps?.includes(name)) continue;
+
+    const newText = fixTypos(value, language, typopoConfig);
+    if (newText !== value) {
+      const offset = attrsOffset + match.index + name.length + 2; // +2 skips ="
+      replacements.push({ offset, length: value.length, newText });
+    }
+  }
+
+  return replacements;
 }
 
 /**
@@ -51,7 +80,7 @@ function isMdcPropToken(value: string): boolean {
 }
 
 /**
-  Collect the replacements for the string props of a block component
+  Collect the replacements for the listed props of a block component
 
   Only the opening line, from the node start to the first child, is read, so slot content and the closing `::` are never touched.
 */
@@ -61,7 +90,6 @@ function processContainerComponentProps(
   language: TypopoLocale,
   typopoConfig: TypopoConfig
 ): TextReplacement[] {
-  const replacements: TextReplacement[] = [];
   const nodeStart = node.position!.start.offset;
 
   const firstChild = node.children?.[0];
@@ -69,30 +97,19 @@ function processContainerComponentProps(
   const openingLine = documentText.substring(nodeStart, openingLineEnd);
 
   const braceStart = openingLine.indexOf('{');
-  if (braceStart === -1) return replacements;
+  if (braceStart === -1) return [];
 
   const braceEnd = openingLine.lastIndexOf('}');
-  if (braceEnd <= braceStart) return replacements;
+  if (braceEnd <= braceStart) return [];
 
   const attrsText = openingLine.substring(braceStart + 1, braceEnd);
   const attrsDocOffset = nodeStart + braceStart + 1;
 
-  const valueRegex = /="([^"]*)"/g;
-  let match;
-  while ((match = valueRegex.exec(attrsText)) !== null) {
-    const value = match[1];
-    const valueDocOffset = attrsDocOffset + match.index + 2; // +2 skips ="
-    const fixedValue = fixTypos(value, language, typopoConfig);
-    if (value !== fixedValue) {
-      replacements.push({ offset: valueDocOffset, length: value.length, newText: fixedValue });
-    }
-  }
-
-  return replacements;
+  return collectPropReplacements(attrsText, attrsDocOffset, language, typopoConfig);
 }
 
 /**
-  Collect the replacements for the string props of an inline component
+  Collect the replacements for the listed props of an inline component
 */
 function processStandaloneTextComponentProps(
   node: MdastNode,
@@ -100,40 +117,28 @@ function processStandaloneTextComponentProps(
   language: TypopoLocale,
   typopoConfig: TypopoConfig
 ): TextReplacement[] {
-  const replacements: TextReplacement[] = [];
   const nodeStart = node.position!.start.offset;
   const nodeEnd = node.position!.end.offset;
   const nodeText = documentText.substring(nodeStart, nodeEnd);
 
   // The last { is the attrs block, even after bracket content
   const braceStart = nodeText.lastIndexOf('{');
-  if (braceStart === -1) return replacements;
+  if (braceStart === -1) return [];
 
   const braceEnd = nodeText.lastIndexOf('}');
-  if (braceEnd <= braceStart) return replacements;
+  if (braceEnd <= braceStart) return [];
 
   const attrsText = nodeText.substring(braceStart + 1, braceEnd);
   const attrsDocOffset = nodeStart + braceStart + 1;
 
-  const valueRegex = /="([^"]*)"/g;
-  let match;
-  while ((match = valueRegex.exec(attrsText)) !== null) {
-    const value = match[1];
-    const valueDocOffset = attrsDocOffset + match.index + 2;
-    const fixedValue = fixTypos(value, language, typopoConfig);
-    if (value !== fixedValue) {
-      replacements.push({ offset: valueDocOffset, length: value.length, newText: fixedValue });
-    }
-  }
-
-  return replacements;
+  return collectPropReplacements(attrsText, attrsDocOffset, language, typopoConfig);
 }
 
 /**
   Collect the replacements that fix an MDC, MDX or Markdown document
 
   Context
-  The editor and the CLI both enter here. Frontmatter values are collected by collectFrontmatterReplacements().
+  The editor and the CLI both enter here. Frontmatter values are collected by collectFrontmatterReplacements(). Component props are opt-in: only those listed in typopoConfig.componentProps are fixed, because a prop can hold data, such as a date or an ID, as well as prose.
 
   Algorithm
   [1] Fix the prose with collectMarkdownReplacements(). Props of a component inside a prose block (PROCESSABLE_NODES) are part of that block's replacement, so they are fixed there as element tokens: a replacement of their own would overlap it.

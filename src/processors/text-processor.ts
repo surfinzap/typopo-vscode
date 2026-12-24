@@ -16,6 +16,8 @@ export interface TypopoConfig {
   removeLines:      boolean;
   /** Frontmatter keys whose values are prose and get fixed (Markdown, MDX and MDC only); none by default */
   frontmatterKeys?: string[];
+  /** Component props whose values are prose and get fixed (Markdown, MDX and MDC only); none by default */
+  componentProps?:  string[];
 }
 
 /** Handles one kind of document. Processors are tried in order and the first match wins. */
@@ -25,7 +27,7 @@ export interface TextProcessor {
   process(text: string, language: string, config: TypopoConfig): TextReplacement[];
 }
 
-/** Markdown, MDX and MDC: only prose, component props and listed frontmatter values are fixed */
+/** Markdown, MDX and MDC: only prose, listed component props and listed frontmatter values are fixed */
 export class MarkdownProcessor implements TextProcessor {
   shouldProcess(document: vscode.TextDocument): boolean {
     return (

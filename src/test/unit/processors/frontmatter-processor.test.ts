@@ -11,6 +11,7 @@ const defaultConfig: TypopoConfig = {
 const frontmatterConfig: TypopoConfig = {
   removeLines:     false,
   frontmatterKeys: ['title', 'description'],
+  componentProps:  ['title'],
 };
 
 function fixMdc(input: string, config: TypopoConfig): string {

@@ -20,6 +20,7 @@ describe('Extension Integration Tests', () => {
       language:        config.get('language'),
       removeLines:     config.get('removeLines'),
       frontmatterKeys: config.get('frontmatterKeys'),
+      componentProps:  config.get('componentProps'),
     };
 
     const extension = vscode.extensions.getExtension('brano.typopo-vscode');
@@ -419,27 +420,37 @@ describe('Extension Integration Tests', () => {
       assert.ok(result.includes('::card'), 'Component delimiter must be preserved');
     });
 
-    it('should fix typography in MDC component prop string values', async () => {
-      const input = '::card{title="Hello..."}\nContent\n::';
+    async function fixProps(componentProps: string[]): Promise<string> {
+      const config = vscode.workspace.getConfiguration('typopo');
+      await config.update('componentProps', componentProps, vscode.ConfigurationTarget.Global);
 
       const doc = await vscode.workspace.openTextDocument({
-        content:  input,
+        content:  '::card{title="Hello..." date="2013-11-08"}\nContent...\n::',
         language: 'markdown',
       });
       const editor = await vscode.window.showTextDocument(doc);
-
-      const lastLine = doc.lineCount - 1;
-      const lastChar = doc.lineAt(lastLine).text.length;
       editor.selection = new vscode.Selection(
         new vscode.Position(0, 0),
-        new vscode.Position(lastLine, lastChar)
+        doc.lineAt(doc.lineCount - 1).range.end
       );
 
       await vscode.commands.executeCommand('typopo-vscode.fixTypos');
 
-      const result = doc.getText();
-      assert.ok(result.includes('title="Hello…"'), 'Ellipsis should be fixed in prop value');
-      assert.ok(result.includes('::card{'), 'Component opening must be preserved');
+      return doc.getText();
+    }
+
+    it('should leave component props unchanged by default', async () => {
+      assert.strictEqual(
+        await fixProps([]),
+        '::card{title="Hello..." date="2013-11-08"}\nContent…\n::'
+      );
+    });
+
+    it('should fix only the listed component props', async () => {
+      assert.strictEqual(
+        await fixProps(['title']),
+        '::card{title="Hello…" date="2013-11-08"}\nContent…\n::'
+      );
     });
 
     it('should fix typography in inline component bracket content', async () => {
@@ -489,6 +500,9 @@ describe('Extension Integration Tests', () => {
     });
 
     it('should correctly process complete MDC fixture document', async () => {
+      const config = vscode.workspace.getConfiguration('typopo');
+      await config.update('componentProps', ['title'], vscode.ConfigurationTarget.Global);
+
       const fixturesPath = join(__dirname, '../../../../src/test/fixtures');
       const source = readFileSync(join(fixturesPath, 'mdc-source.mdc'), 'utf-8');
       const expected = readFileSync(join(fixturesPath, 'mdc-fixed.mdc'), 'utf-8');

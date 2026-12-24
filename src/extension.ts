@@ -29,6 +29,7 @@ export function activate(context: vscode.ExtensionContext): void {
       const config: TypopoConfig = {
         removeLines:     extensionConfig.get<boolean>('removeLines') || false,
         frontmatterKeys: extensionConfig.get<string[]>('frontmatterKeys') || [],
+        componentProps:  extensionConfig.get<string[]>('componentProps') || [],
       };
 
       const processor = processors.find((p) => p.shouldProcess(document));

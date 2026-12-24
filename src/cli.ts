@@ -14,7 +14,7 @@ import { processMdcText } from './processors/mdc-processor';
 import { applyReplacements, type TypopoConfig } from './processors/text-processor';
 
 const USAGE =
-  'Usage: typopo-vscode [--check] [--locale en-us] [--remove-lines] [--frontmatter-keys a,b] <files or directories…>';
+  'Usage: typopo-vscode [--check] [--locale en-us] [--remove-lines] [--frontmatter-keys a,b] [--component-props a,b] <files or directories…>';
 
 const MARKDOWN_FILE = /\.(md|mdc|mdx)$/;
 
@@ -31,6 +31,7 @@ function parseCliArgs() {
         locale:             { type: 'string', default: 'en-us' },
         'remove-lines':     { type: 'boolean', default: false },
         'frontmatter-keys': { type: 'string', default: '' },
+        'component-props':  { type: 'string', default: '' },
       },
       allowPositionals: true,
     });
@@ -39,16 +40,21 @@ function parseCliArgs() {
   }
 }
 
+function parseList(value: string): string[] {
+  return value
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
 const { values, positionals } = parseCliArgs();
 
 if (positionals.length === 0) fail(USAGE);
 
 const config: TypopoConfig = {
   removeLines:     values['remove-lines'],
-  frontmatterKeys: values['frontmatter-keys']
-    .split(',')
-    .map((key) => key.trim())
-    .filter(Boolean),
+  frontmatterKeys: parseList(values['frontmatter-keys']),
+  componentProps:  parseList(values['component-props']),
 };
 
 const files = positionals.flatMap((target) => {
