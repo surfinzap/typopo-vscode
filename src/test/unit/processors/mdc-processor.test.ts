@@ -247,6 +247,29 @@ describe('MDC Processor / Assertion Tests', () => {
     }
   });
 
+  describe('Bare URLs and email addresses (SHOULD change)', () => {
+    const testCases: Record<string, string> = {
+      // Spaces around the address are kept
+      'Web www.typopo.org is "new"':         'Web www.typopo.org is “new”',
+      'Web https://typopo.org is here.':     'Web https://typopo.org is here.',
+      'Mail hi@typopo.org is here.':         'Mail hi@typopo.org is here.',
+      'www.typopo.org www.example.com':      'www.typopo.org www.example.com',
+      '# Web www.typopo.org is...':          '# Web www.typopo.org is…',
+      '| web www.typopo.org here |\n| - |':  '| web www.typopo.org here |\n| - |',
+      '**web www.typopo.org here**':         '**web www.typopo.org here**',
+      '> web www.typopo.org\n> "here"':      '> web www.typopo.org\n> “here”',
+      '::note\nweb www.typopo.org here\n::': '::note\nweb www.typopo.org here\n::',
+    };
+
+    for (const [input, expected] of Object.entries(testCases)) {
+      it(`should fix around an address: ${input.substring(0, 50)}`, () => {
+        const result = applyReplacements(input, processMdcText(input, 'en-us', defaultConfig));
+        expect(result).toBe(expected);
+        expect(processMdcText(result, 'en-us', defaultConfig)).toEqual([]);
+      });
+    }
+  });
+
   describe('Comprehensive MDC fixture test', () => {
     it('should correctly process a complete MDC document', () => {
       const fixturesPath = join(__dirname, '../../fixtures');

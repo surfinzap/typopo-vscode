@@ -2,6 +2,9 @@
 
 ## 2.3.2 // 2026-12-24
 
+### 🐛 Fixes
+- Keep the spaces around a bare URL or email address in Markdown, MDX and MDC: `webové stránky www.tota.sk prepojené` was turned into `webové stránkywww.tota.skprepojené` and now stays as it is. The address is now fixed together with its sentence, as in a plain-text file, so typopo can also change characters inside it, e.g. quotes in a URL query.
+
 ### 📦️ Updates
 - Require VS Code 1.107 or newer
 - Bump devDependencies to their latest versions

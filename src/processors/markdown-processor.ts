@@ -71,6 +71,30 @@ function splitTextWithBlockquoteMarkers(text: string): Token[] {
 }
 
 /**
+  Join adjacent text tokens, so that typopo sees them as one sentence
+
+  Context
+  A bare URL or email address is a link node without Markdown syntax around it. Its text would otherwise split the sentence, and typopo trims the spaces at the ends of each piece.
+
+  Example
+  `na www.tota.sk a` → one text token, not three
+*/
+function mergeTextTokens(tokens: Token[]): Token[] {
+  const merged: Token[] = [];
+
+  for (const token of tokens) {
+    const last = merged[merged.length - 1];
+    if (token.type === 'text' && last?.type === 'text') {
+      last.value += token.value;
+    } else {
+      merged.push({ ...token });
+    }
+  }
+
+  return merged;
+}
+
+/**
   Split the source of an AST node into text and element tokens, recursing into its children
 
   Context
@@ -144,7 +168,7 @@ export function tokenizeParentText(
     }
   }
 
-  return tokens;
+  return mergeTextTokens(tokens);
 }
 
 /**
