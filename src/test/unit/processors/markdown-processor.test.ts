@@ -40,7 +40,7 @@ describe('Markdown Processor / Assertion Tests', () => {
 
   describe('Table preservation', () => {
     const testCases: Record<string, string> = {
-      // Tables should be completely preserved, tableCell content should change
+      // Table syntax stays, cell content changes
       '| "Header" | "Value" |\n|----------|----------|\n| "data" | "more" |':
         '| “Header” | “Value” |\n|----------|----------|\n| “data” | “more” |',
 
@@ -113,7 +113,6 @@ describe('Markdown Processor / Assertion Tests', () => {
   });
 
   describe('Quote conversion in regular text (SHOULD change)', () => {
-    // Use shared test data from test-data.ts
     for (const [input, expected] of Object.entries(rawTextProcessorTestSet)) {
       it(`should convert quotes: ${input}`, () => {
         const replacements = processMarkdownText(input, 'en-us', defaultConfig);

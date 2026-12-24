@@ -1,6 +1,6 @@
 /**
- * Shared test data for both unit and integration tests
- */
+  Test data shared by the unit and integration tests
+*/
 
 export const rawTextProcessorTestSet: Record<string, string> = {
   '"hello"':                 '“hello”',

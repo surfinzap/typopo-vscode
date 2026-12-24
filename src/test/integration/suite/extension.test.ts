@@ -15,7 +15,6 @@ describe('Extension Integration Tests', () => {
   let originalConfig: any = {};
 
   before(async () => {
-    // Save original configuration
     const config = vscode.workspace.getConfiguration('typopo');
     originalConfig = {
       language:        config.get('language'),
@@ -23,7 +22,6 @@ describe('Extension Integration Tests', () => {
       frontmatterKeys: config.get('frontmatterKeys'),
     };
 
-    // Ensure extension is activated
     const extension = vscode.extensions.getExtension('brano.typopo-vscode');
     if (extension && !extension.isActive) {
       await extension.activate();
@@ -31,18 +29,15 @@ describe('Extension Integration Tests', () => {
   });
 
   after(async () => {
-    // Restore original configuration
     const config = vscode.workspace.getConfiguration('typopo');
     for (const [key, value] of Object.entries(originalConfig)) {
       await config.update(key, value, vscode.ConfigurationTarget.Global);
     }
 
-    // Cleanup: close all editors
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
   });
 
   afterEach(async () => {
-    // Close all editors after each test
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
   });
 
@@ -91,7 +86,6 @@ describe('Extension Integration Tests', () => {
       await vscode.commands.executeCommand('typopo-vscode.fixTypos');
 
       const result = doc.getText();
-      // MarkdownProcessor should convert quotes while preserving markdown structure
       assert.ok(result.includes('# Hello'));
       assert.ok(result.includes('“world”'));
     });
@@ -113,7 +107,6 @@ describe('Extension Integration Tests', () => {
       await vscode.commands.executeCommand('typopo-vscode.fixTypos');
 
       const result = doc.getText();
-      // MarkdownProcessor should preserve markdown structure
       assert.ok(result.includes('# Component'));
     });
 
@@ -134,7 +127,6 @@ describe('Extension Integration Tests', () => {
       await vscode.commands.executeCommand('typopo-vscode.fixTypos');
 
       const result = doc.getText();
-      // MarkdownProcessor should preserve markdown structure
       assert.ok(result.includes('# Component'));
     });
 
@@ -320,7 +312,6 @@ describe('Extension Integration Tests', () => {
       });
       const editor = await vscode.window.showTextDocument(doc);
 
-      // Select all content
       const lastLine = doc.lineCount - 1;
       const lastChar = doc.lineAt(lastLine).text.length;
       editor.selection = new vscode.Selection(
@@ -475,7 +466,7 @@ describe('Extension Integration Tests', () => {
     });
 
     it('should not apply MDC processor to plain markdown files', async () => {
-      // .md files must continue to use MarkdownProcessor (no directive parsing)
+      // .md goes through the same processor as .mdc, so directives are parsed here too
       const input = '::card\nContent\n::';
 
       const doc = await vscode.workspace.openTextDocument({
@@ -493,7 +484,7 @@ describe('Extension Integration Tests', () => {
 
       await vscode.commands.executeCommand('typopo-vscode.fixTypos');
 
-      // Should not throw; exact output depends on how MarkdownProcessor handles ::
+      // Only checks that nothing throws
       assert.ok(true, 'MarkdownProcessor handles .md files without crashing on :: syntax');
     });
 

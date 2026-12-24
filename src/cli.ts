@@ -1,10 +1,10 @@
-// Runs the extension's Markdown/MDC processing on files, outside VS Code.
-// Usage: typopo-vscode [--check] [--locale en-us] [--remove-lines] [--frontmatter-keys a,b] <files or directories…>
-// - a directory means every .md, .mdc, and .mdx file directly in it
-// - [--check] writes nothing, lists the lines that would change, and exits 1 if there are any
-// The text is read and written as it is on disk, line endings included, the way the editor
-// hands a document to the extension.
-// This file must not import 'vscode', directly or through selection-helper.ts.
+/**
+  Run the extension's Markdown and MDC processing on files, outside VS Code
+
+  A directory argument means every .md, .mdc and .mdx file directly in it. `--check` writes nothing, lists the lines that would change and exits 1 if there are any. The text is read and written as it is on disk, line endings included, the way the editor hands a document to the extension.
+
+  This file must not import 'vscode', directly or through selection-helper.ts.
+*/
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';

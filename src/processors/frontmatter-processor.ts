@@ -6,16 +6,14 @@ import type { TextReplacement, TypopoConfig } from './text-processor';
 // A top-level `key: value` line. Indented lines (nested keys, list items) never match.
 const FRONTMATTER_LINE = /^([\w-]+):(\s*)(.*?)(\s*)$/;
 
-// Values that are not plain prose: double-quoted (escapes), block scalars, flow collections,
-// anchors, aliases, and tags
+// Values that are not plain prose: double-quoted (escapes), block scalars, flow collections, anchors, aliases, and tags
 const NON_PROSE_VALUE = /^["|>[{&*!]/;
 
 /**
- * Applies typopo to a single frontmatter value, keeping its YAML quoting valid.
- *
- * - Plain value: fixed as is
- * - Single-quoted value: unquoted and unescaped ('' → '), fixed, then escaped and re-quoted
- */
+  Fix a single frontmatter value, keeping its YAML quoting valid
+
+  A single-quoted value is unquoted and unescaped (`''` → `'`) for typopo, then escaped and quoted again.
+*/
 function fixFrontmatterValue(
   raw: string,
   language: TypopoLocale,
@@ -28,18 +26,14 @@ function fixFrontmatterValue(
 }
 
 /**
- * Collects typography replacements for the YAML frontmatter values whose keys are listed in
- * typopoConfig.frontmatterKeys. Opt-in: without listed keys, frontmatter is never changed.
- *
- * Only the YAML block at the start of the document is inspected, line by line. Each replacement
- * covers the value alone, so keys, spacing, and line endings stay as they are.
- *
- * @param ast - The parsed MDAST root node (parsed with remark-frontmatter)
- * @param documentText - Full document text (needed for offset-based extraction)
- * @param language - Language code for typography rules
- * @param typopoConfig - Typopo configuration options
- * @returns Array of text replacements to apply to the document
- */
+  Collect the replacements for the frontmatter values whose keys are listed in typopoConfig.frontmatterKeys
+
+  Context
+  Opt-in: without listed keys, frontmatter is never changed. Only the YAML block at the start of the document is read, line by line. A replacement covers the value alone, so keys, spacing and line endings stay as they are.
+
+  @param ast - parsed with remark-frontmatter
+  @param documentText - the text the AST was parsed from; offsets point into it
+*/
 export function collectFrontmatterReplacements(
   ast: any,
   documentText: string,
