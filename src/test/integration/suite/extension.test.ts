@@ -1,11 +1,13 @@
-import * as assert from 'assert';
 import * as vscode from 'vscode';
-import { before, after, afterEach, describe, it } from 'mocha';
+
+import * as assert from 'assert';
 import { readFileSync } from 'fs';
+import { after, afterEach, before, describe, it } from 'mocha';
 import { join } from 'path';
+
 import {
-  rawTextProcessorTestSet,
   langConfigTestSet,
+  rawTextProcessorTestSet,
   removeLinesConfigTestSet,
 } from '../../fixtures/test-data';
 
@@ -13,15 +15,14 @@ describe('Extension Integration Tests', () => {
   let originalConfig: any = {};
 
   before(async () => {
-    // Save original configuration
     const config = vscode.workspace.getConfiguration('typopo');
     originalConfig = {
       language:        config.get('language'),
       removeLines:     config.get('removeLines'),
       frontmatterKeys: config.get('frontmatterKeys'),
+      componentProps:  config.get('componentProps'),
     };
 
-    // Ensure extension is activated
     const extension = vscode.extensions.getExtension('brano.typopo-vscode');
     if (extension && !extension.isActive) {
       await extension.activate();
@@ -29,18 +30,15 @@ describe('Extension Integration Tests', () => {
   });
 
   after(async () => {
-    // Restore original configuration
     const config = vscode.workspace.getConfiguration('typopo');
     for (const [key, value] of Object.entries(originalConfig)) {
       await config.update(key, value, vscode.ConfigurationTarget.Global);
     }
 
-    // Cleanup: close all editors
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
   });
 
   afterEach(async () => {
-    // Close all editors after each test
     await vscode.commands.executeCommand('workbench.action.closeAllEditors');
   });
 
@@ -89,7 +87,6 @@ describe('Extension Integration Tests', () => {
       await vscode.commands.executeCommand('typopo-vscode.fixTypos');
 
       const result = doc.getText();
-      // MarkdownProcessor should convert quotes while preserving markdown structure
       assert.ok(result.includes('# Hello'));
       assert.ok(result.includes('“world”'));
     });
@@ -111,7 +108,6 @@ describe('Extension Integration Tests', () => {
       await vscode.commands.executeCommand('typopo-vscode.fixTypos');
 
       const result = doc.getText();
-      // MarkdownProcessor should preserve markdown structure
       assert.ok(result.includes('# Component'));
     });
 
@@ -132,7 +128,6 @@ describe('Extension Integration Tests', () => {
       await vscode.commands.executeCommand('typopo-vscode.fixTypos');
 
       const result = doc.getText();
-      // MarkdownProcessor should preserve markdown structure
       assert.ok(result.includes('# Component'));
     });
 
@@ -318,7 +313,6 @@ describe('Extension Integration Tests', () => {
       });
       const editor = await vscode.window.showTextDocument(doc);
 
-      // Select all content
       const lastLine = doc.lineCount - 1;
       const lastChar = doc.lineAt(lastLine).text.length;
       editor.selection = new vscode.Selection(
@@ -426,27 +420,37 @@ describe('Extension Integration Tests', () => {
       assert.ok(result.includes('::card'), 'Component delimiter must be preserved');
     });
 
-    it('should fix typography in MDC component prop string values', async () => {
-      const input = '::card{title="Hello..."}\nContent\n::';
+    async function fixProps(componentProps: string[]): Promise<string> {
+      const config = vscode.workspace.getConfiguration('typopo');
+      await config.update('componentProps', componentProps, vscode.ConfigurationTarget.Global);
 
       const doc = await vscode.workspace.openTextDocument({
-        content:  input,
+        content:  '::card{title="Hello..." date="2013-11-08"}\nContent...\n::',
         language: 'markdown',
       });
       const editor = await vscode.window.showTextDocument(doc);
-
-      const lastLine = doc.lineCount - 1;
-      const lastChar = doc.lineAt(lastLine).text.length;
       editor.selection = new vscode.Selection(
         new vscode.Position(0, 0),
-        new vscode.Position(lastLine, lastChar)
+        doc.lineAt(doc.lineCount - 1).range.end
       );
 
       await vscode.commands.executeCommand('typopo-vscode.fixTypos');
 
-      const result = doc.getText();
-      assert.ok(result.includes('title="Hello…"'), 'Ellipsis should be fixed in prop value');
-      assert.ok(result.includes('::card{'), 'Component opening must be preserved');
+      return doc.getText();
+    }
+
+    it('should leave component props unchanged by default', async () => {
+      assert.strictEqual(
+        await fixProps([]),
+        '::card{title="Hello..." date="2013-11-08"}\nContent…\n::'
+      );
+    });
+
+    it('should fix only the listed component props', async () => {
+      assert.strictEqual(
+        await fixProps(['title']),
+        '::card{title="Hello…" date="2013-11-08"}\nContent…\n::'
+      );
     });
 
     it('should fix typography in inline component bracket content', async () => {
@@ -473,7 +477,7 @@ describe('Extension Integration Tests', () => {
     });
 
     it('should not apply MDC processor to plain markdown files', async () => {
-      // .md files must continue to use MarkdownProcessor (no directive parsing)
+      // .md goes through the same processor as .mdc, so directives are parsed here too
       const input = '::card\nContent\n::';
 
       const doc = await vscode.workspace.openTextDocument({
@@ -491,11 +495,14 @@ describe('Extension Integration Tests', () => {
 
       await vscode.commands.executeCommand('typopo-vscode.fixTypos');
 
-      // Should not throw; exact output depends on how MarkdownProcessor handles ::
+      // Only checks that nothing throws
       assert.ok(true, 'MarkdownProcessor handles .md files without crashing on :: syntax');
     });
 
     it('should correctly process complete MDC fixture document', async () => {
+      const config = vscode.workspace.getConfiguration('typopo');
+      await config.update('componentProps', ['title'], vscode.ConfigurationTarget.Global);
+
       const fixturesPath = join(__dirname, '../../../../src/test/fixtures');
       const source = readFileSync(join(fixturesPath, 'mdc-source.mdc'), 'utf-8');
       const expected = readFileSync(join(fixturesPath, 'mdc-fixed.mdc'), 'utf-8');

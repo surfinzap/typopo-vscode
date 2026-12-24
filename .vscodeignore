@@ -1,5 +1,7 @@
 .vscode/**
 .vscode-test/**
+.yalc/**
+yalc.lock
 src/**
 temp/**
 .gitignore

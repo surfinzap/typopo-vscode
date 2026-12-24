@@ -1,19 +1,20 @@
-// Runs the extension's Markdown/MDC processing on files, outside VS Code.
-// Usage: typopo-vscode [--check] [--locale en-us] [--remove-lines] [--frontmatter-keys a,b] <files or directories…>
-// - a directory means every .md, .mdc, and .mdx file directly in it
-// - [--check] writes nothing, lists the lines that would change, and exits 1 if there are any
-// The text is read and written as it is on disk, line endings included, the way the editor
-// hands a document to the extension.
-// This file must not import 'vscode', directly or through selection-helper.ts.
+/**
+  Run the extension's Markdown and MDC processing on files, outside VS Code
+
+  A directory argument means every .md, .mdc and .mdx file directly in it. `--check` writes nothing, lists the lines that would change and exits 1 if there are any. The text is read and written as it is on disk, line endings included, the way the editor hands a document to the extension.
+
+  This file must not import 'vscode', directly or through selection-helper.ts.
+*/
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { TypopoLocale } from 'typopo';
+
 import { processMdcText } from './processors/mdc-processor';
 import { applyReplacements, type TypopoConfig } from './processors/text-processor';
 
 const USAGE =
-  'Usage: typopo-vscode [--check] [--locale en-us] [--remove-lines] [--frontmatter-keys a,b] <files or directories…>';
+  'Usage: typopo-vscode [--check] [--locale en-us] [--remove-lines] [--frontmatter-keys a,b] [--component-props a,b] <files or directories…>';
 
 const MARKDOWN_FILE = /\.(md|mdc|mdx)$/;
 
@@ -30,6 +31,7 @@ function parseCliArgs() {
         locale:             { type: 'string', default: 'en-us' },
         'remove-lines':     { type: 'boolean', default: false },
         'frontmatter-keys': { type: 'string', default: '' },
+        'component-props':  { type: 'string', default: '' },
       },
       allowPositionals: true,
     });
@@ -38,16 +40,21 @@ function parseCliArgs() {
   }
 }
 
+function parseList(value: string): string[] {
+  return value
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
+
 const { values, positionals } = parseCliArgs();
 
 if (positionals.length === 0) fail(USAGE);
 
 const config: TypopoConfig = {
   removeLines:     values['remove-lines'],
-  frontmatterKeys: values['frontmatter-keys']
-    .split(',')
-    .map((key) => key.trim())
-    .filter(Boolean),
+  frontmatterKeys: parseList(values['frontmatter-keys']),
+  componentProps:  parseList(values['component-props']),
 };
 
 const files = positionals.flatMap((target) => {

@@ -1,19 +1,20 @@
-import { unified } from 'unified';
-import remarkParse from 'remark-parse';
-import remarkGfm from 'remark-gfm';
 import remarkFrontmatter from 'remark-frontmatter';
+import remarkGfm from 'remark-gfm';
 import remarkMdc from 'remark-mdc';
-import { visit } from 'unist-util-visit';
+import remarkParse from 'remark-parse';
 import { fixTypos, TypopoLocale } from 'typopo';
-import { MdastNode } from '../types/remark';
-import type { TextReplacement, TypopoConfig } from './text-processor';
-import { collectMarkdownReplacements } from './markdown-processor';
-import { collectFrontmatterReplacements } from './frontmatter-processor';
+import { unified } from 'unified';
+import { visit } from 'unist-util-visit';
 
-/**
- * Applies typopo to each ="value" pair inside a {attrs} block embedded in a raw text fragment.
- * The surrounding syntax (braces, keys, bare flags) is left unchanged.
- */
+import { MdastNode } from '../types/remark';
+import { collectFrontmatterReplacements } from './frontmatter-processor';
+import { collectMarkdownReplacements, PROCESSABLE_NODES } from './markdown-processor';
+import type { TextReplacement, TypopoConfig } from './text-processor';
+
+// A single-quoted value holds bound data such as :tags='["a"]'. It is matched so that nothing inside it is taken for a prop, but has no value group.
+const PROP = /([^\s=]+)=(?:"([^"]*)"|'[^']*')/g;
+
+/** Fix the listed props in the `{…}` block of an element token */
 function fixPropsInBraces(
   text: string,
   language: TypopoLocale,
@@ -29,40 +30,66 @@ function fixPropsInBraces(
   const attrsText = text.substring(braceStart + 1, braceEnd);
   const after = text.substring(braceEnd);
 
-  const fixedAttrs = attrsText.replace(/"([^"]*)"/g, (_, value) => {
-    const fixed = fixTypos(value, language, typopoConfig);
-    return `"${fixed}"`;
-  });
+  const fixedAttrs = attrsText.replace(PROP, (prop, name, value) =>
+    value && typopoConfig.componentProps?.includes(name)
+      ? `${name}="${fixTypos(value, language, typopoConfig)}"`
+      : prop
+  );
 
   return before + fixedAttrs + after;
 }
 
 /**
- * Returns true when an element token contains MDC component prop syntax that needs fixing.
- *
- * Two forms covered:
- * - `]{attrs}` — the suffix of a textComponent with bracket content (:badge[text]{attrs})
- * - `:name{attrs}` — a textComponent with attrs only and no bracket content (:icon{attrs})
- *
- * Regular markdown element tokens (*,**,_,~~, `code`, ](url)) never match these patterns.
- */
-function isMdcPropToken(value: string): boolean {
-  return value.startsWith(']{') || (/^:[\w-]/.test(value) && value.includes('{'));
+  Collect the replacements for the listed props in the text between `{` and `}`
+
+  @param attrsOffset - where attrsText starts in the document
+*/
+function collectPropReplacements(
+  attrsText: string,
+  attrsOffset: number,
+  language: TypopoLocale,
+  typopoConfig: TypopoConfig
+): TextReplacement[] {
+  const replacements: TextReplacement[] = [];
+
+  for (const match of attrsText.matchAll(PROP)) {
+    const [, name, value] = match;
+    if (!value || !typopoConfig.componentProps?.includes(name)) continue;
+
+    const newText = fixTypos(value, language, typopoConfig);
+    if (newText !== value) {
+      const offset = attrsOffset + match.index + name.length + 2; // +2 skips ="
+      replacements.push({ offset, length: value.length, newText });
+    }
+  }
+
+  return replacements;
 }
 
 /**
- * Emits TextReplacements for typed prop string values in a containerComponent opening line.
- *
- * Only the opening line (from node start to the first slot-content child) is inspected,
- * so the slot paragraphs and closing :: are never touched by this function.
- */
+  Tell whether an element token holds component props
+
+  The three forms are `]{attrs}`, the end of `:badge[text]{attrs}`, `:name{attrs}`, a component without bracket content, and `::name{attrs}`, the opening line of a block component. Markdown's own element tokens match none of them.
+*/
+function isMdcPropToken(value: string): boolean {
+  return (
+    value.startsWith(']{') ||
+    (/^:[\w-]/.test(value) && value.includes('{')) ||
+    /^::+[\w-][^\n]*\{/.test(value)
+  );
+}
+
+/**
+  Collect the replacements for the listed props of a block component
+
+  Only the opening line, from the node start to the first child, is read, so slot content and the closing `::` are never touched.
+*/
 function processContainerComponentProps(
   node: MdastNode,
   documentText: string,
   language: TypopoLocale,
   typopoConfig: TypopoConfig
 ): TextReplacement[] {
-  const replacements: TextReplacement[] = [];
   const nodeStart = node.position!.start.offset;
 
   const firstChild = node.children?.[0];
@@ -70,93 +97,54 @@ function processContainerComponentProps(
   const openingLine = documentText.substring(nodeStart, openingLineEnd);
 
   const braceStart = openingLine.indexOf('{');
-  if (braceStart === -1) return replacements;
+  if (braceStart === -1) return [];
 
   const braceEnd = openingLine.lastIndexOf('}');
-  if (braceEnd <= braceStart) return replacements;
+  if (braceEnd <= braceStart) return [];
 
   const attrsText = openingLine.substring(braceStart + 1, braceEnd);
   const attrsDocOffset = nodeStart + braceStart + 1;
 
-  const valueRegex = /="([^"]*)"/g;
-  let match;
-  while ((match = valueRegex.exec(attrsText)) !== null) {
-    const value = match[1];
-    const valueDocOffset = attrsDocOffset + match.index + 2; // +2 skips ="
-    const fixedValue = fixTypos(value, language, typopoConfig);
-    if (value !== fixedValue) {
-      replacements.push({ offset: valueDocOffset, length: value.length, newText: fixedValue });
-    }
-  }
-
-  return replacements;
+  return collectPropReplacements(attrsText, attrsDocOffset, language, typopoConfig);
 }
 
 /**
- * Emits TextReplacements for typed prop string values of a textComponent that is NOT inside
- * a paragraph (e.g. a standalone `:icon{name="arrow..."}` at root level).
- *
- * textComponent props that appear inside paragraphs are handled inline via the
- * processElementToken callback in Pass 1, avoiding position-overlap with the paragraph
- * replacement. This function only runs for the non-paragraph case.
- *
- * Uses lastIndexOf('{') to correctly locate the {attrs} block after any bracket content.
- */
+  Collect the replacements for the listed props of an inline component
+*/
 function processStandaloneTextComponentProps(
   node: MdastNode,
   documentText: string,
   language: TypopoLocale,
   typopoConfig: TypopoConfig
 ): TextReplacement[] {
-  const replacements: TextReplacement[] = [];
   const nodeStart = node.position!.start.offset;
   const nodeEnd = node.position!.end.offset;
   const nodeText = documentText.substring(nodeStart, nodeEnd);
 
-  // lastIndexOf finds the attrs { even when bracket content precedes it
+  // The last { is the attrs block, even after bracket content
   const braceStart = nodeText.lastIndexOf('{');
-  if (braceStart === -1) return replacements;
+  if (braceStart === -1) return [];
 
   const braceEnd = nodeText.lastIndexOf('}');
-  if (braceEnd <= braceStart) return replacements;
+  if (braceEnd <= braceStart) return [];
 
   const attrsText = nodeText.substring(braceStart + 1, braceEnd);
   const attrsDocOffset = nodeStart + braceStart + 1;
 
-  const valueRegex = /="([^"]*)"/g;
-  let match;
-  while ((match = valueRegex.exec(attrsText)) !== null) {
-    const value = match[1];
-    const valueDocOffset = attrsDocOffset + match.index + 2;
-    const fixedValue = fixTypos(value, language, typopoConfig);
-    if (value !== fixedValue) {
-      replacements.push({ offset: valueDocOffset, length: value.length, newText: fixedValue });
-    }
-  }
-
-  return replacements;
+  return collectPropReplacements(attrsText, attrsDocOffset, language, typopoConfig);
 }
 
 /**
- * Processes an MDC document for typography corrections.
- *
- * Extends the base markdown processing pipeline with remark-mdc and two MDC-specific passes:
- *
- * Pass 1 — text content + inline prop values (textComponent inside paragraphs)
- *   Runs collectMarkdownReplacements with a processElementToken hook that detects MDC prop
- *   tokens (`:name{attrs}` and `]{attrs}` element token forms) and fixes their string values
- *   inline, so they are woven into the same paragraph replacement — avoiding position overlap.
- *
- * Pass 2 — container and standalone component prop values
- *   Visits containerComponent nodes and applies typography to their opening-line prop strings.
- *   Also handles standalone textComponent nodes (not inside a paragraph) whose props are not
- *   covered by Pass 1.
- *
- * @param documentText - Full MDC document text to process
- * @param language - Language code for typography rules (e.g., 'en-us', 'de-de')
- * @param typopoConfig - Configuration options (removeLines, etc.)
- * @returns Array of text replacements to apply to the document
- */
+  Collect the replacements that fix an MDC, MDX or Markdown document
+
+  Context
+  The editor and the CLI both enter here. Frontmatter values are collected by collectFrontmatterReplacements(). Component props are opt-in: only those listed in typopoConfig.componentProps are fixed, because a prop can hold data, such as a date or an ID, as well as prose.
+
+  Algorithm
+  [1] Fix the prose with collectMarkdownReplacements(). Props of a component inside a prose block (PROCESSABLE_NODES) are part of that block's replacement, so they are fixed there as element tokens: a replacement of their own would overlap it.
+      `# :icon{label="a..."}`, `- a\n\n  ::note{title="b..."}`
+  [2] Fix the props of the components that no prose block contains, such as a block component at the top level or an inline component alone in its slot.
+*/
 export function processMdcText(
   documentText: string,
   language: TypopoLocale,
@@ -173,7 +161,7 @@ export function processMdcText(
       .use(remarkMdc)
       .parse(parseDocument);
 
-    // Pass 1: prose text content + textComponent prop values embedded in paragraph tokens
+    // [1]
     const processElementToken = (value: string): string =>
       isMdcPropToken(value) ? fixPropsInBraces(value, language, typopoConfig) : value;
 
@@ -185,10 +173,20 @@ export function processMdcText(
       processElementToken
     );
 
-    // Pass 2: containerComponent opening-line props (never overlap with paragraph replacements)
-    //         + standalone textComponent props (not inside a paragraph, so not covered by Pass 1)
-    visit(ast, undefined, (node: MdastNode, _index: number | undefined, parent: any) => {
-      if (!node.position) return;
+    // [2]
+    const inProse = new Set<MdastNode>();
+    visit(
+      ast,
+      (node: any) => PROCESSABLE_NODES.has(node.type),
+      (block: any) => {
+        visit(block, (node: any) => {
+          inProse.add(node);
+        });
+      }
+    );
+
+    visit(ast, undefined, (node: MdastNode) => {
+      if (!node.position || inProse.has(node)) return;
 
       if (node.type === 'containerComponent') {
         const propReps = processContainerComponentProps(
@@ -198,9 +196,7 @@ export function processMdcText(
           typopoConfig
         );
         replacements.push(...propReps);
-      } else if (node.type === 'textComponent' && parent?.type !== 'paragraph') {
-        // Inside a paragraph, props are already fixed inline in Pass 1.
-        // At root level or inside a containerComponent slot directly, handle here.
+      } else if (node.type === 'textComponent') {
         const propReps = processStandaloneTextComponentProps(
           node,
           parseDocument,

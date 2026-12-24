@@ -1,11 +1,17 @@
-import { describe, it, expect } from 'vitest';
-import { processMdcText } from '../../../processors/mdc-processor';
-import { TypopoConfig, applyReplacements } from '../../../processors/text-processor';
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { describe, expect, it } from 'vitest';
+
+import { processMdcText } from '../../../processors/mdc-processor';
+import { applyReplacements, TypopoConfig } from '../../../processors/text-processor';
 
 const defaultConfig: TypopoConfig = {
   removeLines: false,
+};
+
+const propsConfig: TypopoConfig = {
+  removeLines:    false,
+  componentProps: ['title', 'message', 'label', 'name'],
 };
 
 describe('MDC Processor / Assertion Tests', () => {
@@ -84,7 +90,7 @@ describe('MDC Processor / Assertion Tests', () => {
 
     for (const [input, expected] of Object.entries(testCases)) {
       it(`should fix prop string value: ${input.substring(0, 60)}`, () => {
-        const replacements = processMdcText(input, 'en-us', defaultConfig);
+        const replacements = processMdcText(input, 'en-us', propsConfig);
         const result = applyReplacements(input, replacements);
         expect(result).toBe(expected);
       });
@@ -104,7 +110,7 @@ describe('MDC Processor / Assertion Tests', () => {
 
     for (const [input, expected] of Object.entries(testCases)) {
       it(`should preserve bare prop: ${input.substring(0, 60)}`, () => {
-        const replacements = processMdcText(input, 'en-us', defaultConfig);
+        const replacements = processMdcText(input, 'en-us', propsConfig);
         const result = applyReplacements(input, replacements);
         expect(result).toBe(expected);
       });
@@ -150,8 +156,104 @@ describe('MDC Processor / Assertion Tests', () => {
 
     for (const [input, expected] of Object.entries(testCases)) {
       it(`should fix inline prop: ${input.substring(0, 60)}`, () => {
-        const replacements = processMdcText(input, 'en-us', defaultConfig);
+        const replacements = processMdcText(input, 'en-us', propsConfig);
         const result = applyReplacements(input, replacements);
+        expect(result).toBe(expected);
+      });
+    }
+  });
+
+  describe('Component props inside a prose block (SHOULD change)', () => {
+    const testCases: Record<string, string> = {
+      // Inline component: heading, table cell, inline formatting, link
+      '# Title :icon{label="b..."} end\n\nNext.':          '# Title :icon{label="b…"} end\n\nNext.',
+      '| :icon{label="b..."} end |\n| - |\n\nNext.':
+        '| :icon{label="b…"} end |\n| - |\n\nNext.',
+      'Text *and :icon{label="c..."} here* end.\n\nNext.':
+        'Text *and :icon{label="c…"} here* end.\n\nNext.',
+      'Text [:icon{label="b..."}](u) end.\n\nNext.':
+        'Text [:icon{label="b…"}](u) end.\n\nNext.',
+
+      // Block component: list item, blockquote
+      '- a...\n\n  ::note{title="b..."}\n  c\n  ::\n\nNext.':
+        '- a…\n\n  ::note{title="b…"}\n  c\n  ::\n\nNext.',
+      '> a...\n>\n> ::note{title="b..."}\n> c\n> ::\n\nNext.':
+        '> a…\n>\n> ::note{title="b…"}\n> c\n> ::\n\nNext.',
+      '- ::note{title="a..."}\n  ::\n\nNext.':
+        '- ::note{title="a…"}\n  ::\n\nNext.',
+    };
+
+    for (const [input, expected] of Object.entries(testCases)) {
+      it(`should fix props once: ${input.substring(0, 60)}`, () => {
+        const result = applyReplacements(input, processMdcText(input, 'en-us', propsConfig));
+        expect(result).toBe(expected);
+        expect(processMdcText(result, 'en-us', propsConfig)).toEqual([]);
+      });
+    }
+
+    it('should keep a bound value of a block component in a list', () => {
+      const input = `- a\n\n  ::note{:tags='["b..."]'}\n  ::`;
+      const config = { ...propsConfig, componentProps: [':tags', 'tags'] };
+      expect(processMdcText(input, 'en-us', config)).toEqual([]);
+    });
+  });
+
+  describe('Only the listed component props (SHOULD change)', () => {
+    const testCases: Record<string, string> = {
+      // Block component, inline component, component in a prose block
+      '::item{title="a..." date="2013-11-08" id="OKhk3-JjDY0"}\n::':
+        '::item{title="a…" date="2013-11-08" id="OKhk3-JjDY0"}\n::',
+      '::note\n:icon{date="2013-11-08" label="a..."}\n::':
+        '::note\n:icon{date="2013-11-08" label="a…"}\n::',
+      'Text :badge[b...]{date="2013-11-08" label="a..."} end.':
+        'Text :badge[b…]{date="2013-11-08" label="a…"} end.',
+      '- a\n\n  ::item{date="2013-11-08" title="a..."}\n  ::':
+        '- a\n\n  ::item{date="2013-11-08" title="a…"}\n  ::',
+
+      // Names match exactly
+      '::item{:title="a..." sub-title="b..." Title="c..." title="d..."}\n::':
+        '::item{:title="a..." sub-title="b..." Title="c..." title="d…"}\n::',
+
+      // Text inside a single-quoted value is not a prop
+      [`::item{:html='<a title="a...">' title="b..."}\n::`]:      `::item{:html='<a title="a...">' title="b…"}\n::`,
+      [`Text :item{:html='<a title="a...">' title="b..."} end.`]: `Text :item{:html='<a title="a...">' title="b…"} end.`,
+    };
+
+    for (const [input, expected] of Object.entries(testCases)) {
+      it(`should fix listed props: ${input.substring(0, 60)}`, () => {
+        const result = applyReplacements(input, processMdcText(input, 'en-us', propsConfig));
+        expect(result).toBe(expected);
+        expect(processMdcText(result, 'en-us', propsConfig)).toEqual([]);
+      });
+    }
+  });
+
+  describe('Component props without listed names (should NOT change)', () => {
+    const testCases = [
+      '::item{title="a..." date="2013-11-08"}\n::',
+      '::note\n:icon{label="a..."}\n::',
+      'Text :badge[b]{label="a..."} end.',
+      '- a\n\n  ::item{title="a..."}\n  ::',
+    ];
+
+    for (const input of testCases) {
+      it(`should preserve props: ${input.substring(0, 60)}`, () => {
+        expect(processMdcText(input, 'en-us', defaultConfig)).toEqual([]);
+        const emptyList = { ...defaultConfig, componentProps: [] };
+        expect(processMdcText(input, 'en-us', emptyList)).toEqual([]);
+      });
+    }
+  });
+
+  describe('Component props outside a prose block (SHOULD change)', () => {
+    const testCases: Record<string, string> = {
+      '::note\n:icon{label="a..."}\n::':    '::note\n:icon{label="a…"}\n::',
+      'a[^1]\n\n[^1]: :icon{label="b..."}': 'a[^1]\n\n[^1]: :icon{label="b…"}',
+    };
+
+    for (const [input, expected] of Object.entries(testCases)) {
+      it(`should fix props: ${input.substring(0, 60)}`, () => {
+        const result = applyReplacements(input, processMdcText(input, 'en-us', propsConfig));
         expect(result).toBe(expected);
       });
     }
@@ -246,13 +348,59 @@ describe('MDC Processor / Assertion Tests', () => {
     }
   });
 
+  describe('Bare URLs and email addresses (SHOULD change)', () => {
+    const testCases: Record<string, string> = {
+      // Spaces around the address are kept
+      'Web www.typopo.org is "new"':         'Web www.typopo.org is “new”',
+      'Web https://typopo.org is here.':     'Web https://typopo.org is here.',
+      'Mail hi@typopo.org is here.':         'Mail hi@typopo.org is here.',
+      'www.typopo.org www.example.com':      'www.typopo.org www.example.com',
+      '# Web www.typopo.org is...':          '# Web www.typopo.org is…',
+      '| web www.typopo.org here |\n| - |':  '| web www.typopo.org here |\n| - |',
+      '**web www.typopo.org here**':         '**web www.typopo.org here**',
+      '> web www.typopo.org\n> "here"':      '> web www.typopo.org\n> “here”',
+      '::note\nweb www.typopo.org here\n::': '::note\nweb www.typopo.org here\n::',
+    };
+
+    for (const [input, expected] of Object.entries(testCases)) {
+      it(`should fix around an address: ${input.substring(0, 50)}`, () => {
+        const result = applyReplacements(input, processMdcText(input, 'en-us', defaultConfig));
+        expect(result).toBe(expected);
+        expect(processMdcText(result, 'en-us', defaultConfig)).toEqual([]);
+      });
+    }
+  });
+
+  describe('A `>` in multiline prose (SHOULD change around it)', () => {
+    const testCases: Record<string, string> = {
+      // After an element on the first line, the `>` stays
+      '**one** > two\nand "c"':     '**one** > two\nand “c”',
+      '`one` > two\nand "c"':       '`one` > two\nand “c”',
+      '[one](u) > two\nand "c"':    '[one](u) > two\nand “c”',
+      'one :br > two\nand "c"':     'one :br > two\nand “c”',
+      '- **one** > two\n  and "c"': '- **one** > two\n  and “c”',
+      '> **one** > two\n> and "c"': '> **one** > two\n> and “c”',
+
+      // A marker after an element on the previous line is still a marker
+      '> **a**\n> "b"': '> **a**\n> “b”',
+    };
+
+    for (const [input, expected] of Object.entries(testCases)) {
+      it(`should keep the \`>\`: ${input}`, () => {
+        const result = applyReplacements(input, processMdcText(input, 'en-us', defaultConfig));
+        expect(result).toBe(expected);
+        expect(processMdcText(result, 'en-us', defaultConfig)).toEqual([]);
+      });
+    }
+  });
+
   describe('Comprehensive MDC fixture test', () => {
     it('should correctly process a complete MDC document', () => {
       const fixturesPath = join(__dirname, '../../fixtures');
       const source = readFileSync(join(fixturesPath, 'mdc-source.mdc'), 'utf-8');
       const expected = readFileSync(join(fixturesPath, 'mdc-fixed.mdc'), 'utf-8');
 
-      const replacements = processMdcText(source, 'en-us', defaultConfig);
+      const replacements = processMdcText(source, 'en-us', propsConfig);
       const result = applyReplacements(source, replacements);
 
       expect(result).toBe(expected);

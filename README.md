@@ -61,8 +61,9 @@ You can:
   - Slovak
 - choose to keep/remove empty lines
 - list frontmatter keys to fix in Markdown files (`typopo.frontmatterKeys`), e.g. `title` and `description`
+- list component props to fix in Markdown files (`typopo.componentProps`), e.g. `title` and `label`
 
-**Note:** Typopo automatically detects markdown files (`.md`, `.mdx`, `.mdc`) and preserves markdown syntax: code blocks, tables, formatting, and YAML/TOML frontmatter.
+**Note:** Typopo automatically detects markdown files (`.md`, `.mdx`, `.mdc`) and preserves markdown syntax: code blocks, tables, formatting, YAML/TOML frontmatter, and component props.
 
 Frontmatter is left unchanged by default. To fix the values that are prose, add their keys in *Settings → Extensions → Typopo → Frontmatter Keys* (*Add Item*), or in `settings.json`:
 
@@ -72,6 +73,14 @@ Frontmatter is left unchanged by default. To fix the values that are prose, add 
 
 Only top-level YAML keys with a plain or single-quoted value are fixed, and only when your selection includes the frontmatter from the start of the file (e.g. Select All). Double-quoted values, lists, nested keys and multi-line values are left as they are.
 
+Component props, such as `title` in `::card{title="…" date="2026-01-31"}`, are left unchanged by default too, because they can hold data. To fix the ones that are prose, list them in *Settings → Extensions → Typopo → Component Props*, or in `settings.json`:
+
+```json
+"typopo.componentProps": ["title", "label"]
+```
+
+A listed prop is fixed in every component. Only double-quoted values in `{…}` are fixed, and names must match exactly: `title` does not cover the bound `:title`. Single-quoted values and props in a component’s YAML block are left as they are.
+
 
 
 ## Command line
@@ -79,7 +88,7 @@ Only top-level YAML keys with a plain or single-quoted value are fixed, and only
 The Markdown processing of the extension can also run from a terminal, on `.md`, `.mdx`, and `.mdc` files:
 
 ```
-typopo-vscode [--check] [--locale en-us] [--remove-lines] [--frontmatter-keys title,description] <files or directories…>
+typopo-vscode [--check] [--locale en-us] [--remove-lines] [--frontmatter-keys title,description] [--component-props title,label] <files or directories…>
 ```
 
 - a directory means every `.md`, `.mdx`, and `.mdc` file directly in it
@@ -109,7 +118,7 @@ To try it without installing, run `pnpm dlx typopo-vscode --check README.md` (or
 
 ## Features
 
-Typopo fixes microtypography hiccups in five languages:
+Typopo fixes microtypography hiccups in:
 - English
 - German
 - Swiss German

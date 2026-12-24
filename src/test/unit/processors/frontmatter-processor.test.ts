@@ -1,7 +1,8 @@
-import { describe, it, expect } from 'vitest';
-import { processMdcText } from '../../../processors/mdc-processor';
+import { describe, expect, it } from 'vitest';
+
 import { processMarkdownText } from '../../../processors/markdown-processor';
-import { TypopoConfig, applyReplacements } from '../../../processors/text-processor';
+import { processMdcText } from '../../../processors/mdc-processor';
+import { applyReplacements, TypopoConfig } from '../../../processors/text-processor';
 
 const defaultConfig: TypopoConfig = {
   removeLines: false,
@@ -10,6 +11,7 @@ const defaultConfig: TypopoConfig = {
 const frontmatterConfig: TypopoConfig = {
   removeLines:     false,
   frontmatterKeys: ['title', 'description'],
+  componentProps:  ['title'],
 };
 
 function fixMdc(input: string, config: TypopoConfig): string {

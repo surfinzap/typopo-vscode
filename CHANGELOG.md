@@ -1,5 +1,20 @@
 # Changelog for Typopo VS Code extension
 
+## 3.0.0 // 2026-12-24
+
+### 💥 Breaking changes
+- Component props stay unchanged in Markdown, MDX and MDC, unless you list them in the new setting `typopo.componentProps` or in `--component-props` on the command line (both empty by default)\
+  with `title` listed: `::item{title="wait..." date="2013-11-08"}` → `::item{title="wait…" date="2013-11-08"}`
+
+### 🐛 Fixes
+- Spaces around a bare URL or email address are kept\
+  `See www.tota.sk today...` → `See www.tota.sk today…`
+- A `>` after bold text, inline code or a link is no longer deleted
+
+### 📦️ Updates
+- Require VS Code 1.107 or newer
+- Bump devDependencies to their latest versions
+
 ## 2.3.1 // 2026-12-07
 
 ### 📦️ Updates

@@ -1,3 +1,4 @@
+# generated output
 node_modules
 .vscode-test/
 *.vsix
@@ -5,8 +6,14 @@ out/
 dist/
 temp/
 coverage/
-CLAUDE.md
-.claude/settings.local.json
 nul
+
+# yalc
 .yalc
 yalc.lock
+
+# local claude
+.claude/settings.local.json
+
+# temp files
+temp/

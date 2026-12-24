@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, expect, it } from 'vitest';
+
 import { RawTextProcessor, TypopoConfig } from '../../../processors/text-processor';
 import { applyReplacements, TextReplacement } from '../../../processors/text-processor';
 import { rawTextProcessorTestSet } from '../../fixtures/test-data';
@@ -25,7 +26,6 @@ describe('RawTextProcessor.shouldProcess', () => {
   const processor = new RawTextProcessor();
 
   it('should always return true (fallback processor)', () => {
-    // RawTextProcessor is a fallback and should always match
     const mockDocument = { languageId: 'plaintext' } as any;
     expect(processor.shouldProcess(mockDocument)).toBe(true);
 
@@ -160,9 +160,8 @@ describe('applyReplacements', () => {
       const text = 'hello world';
       const replacements: TextReplacement[] = [{ offset: -1, length: 5, newText: 'foo' }];
 
-      // JavaScript substring handles negative indices gracefully
       const result = applyReplacements(text, replacements);
-      // substring(0, -1) returns empty string, substring(-1 + 5) starts from beginning
+      // substring(0, -1) is empty, and the rest is taken from index -1 + 5 = 4
       expect(result).toBe('fooo world');
     });
 
@@ -170,7 +169,7 @@ describe('applyReplacements', () => {
       const text = 'hello';
       const replacements: TextReplacement[] = [{ offset: 100, length: 5, newText: 'foo' }];
 
-      // substring handles out-of-bounds gracefully - appends at end
+      // Past the end, so the new text is appended
       const result = applyReplacements(text, replacements);
       expect(result).toBe('hellofoo');
     });
@@ -179,7 +178,6 @@ describe('applyReplacements', () => {
       const text = 'hello word';
       const replacements: TextReplacement[] = [{ offset: 6, length: 100, newText: 'universe' }];
 
-      // substring handles this gracefully - replaces until end
       const result = applyReplacements(text, replacements);
       expect(result).toBe('hello universe');
     });
@@ -188,8 +186,7 @@ describe('applyReplacements', () => {
   describe('Unicode and emoji handling', () => {
     it('should handle emoji in text', () => {
       const text = '😀 orig 👋';
-      // Note: In JavaScript strings, emoji count as 2 code units each
-      // '😀' = 2 units, ' ' = 1 unit, so offset 3 starts at "
+      // An emoji is 2 code units, so offset 3 is the 'o' of 'orig'
       const replacements: TextReplacement[] = [{ offset: 3, length: 4, newText: 'repl' }];
 
       const result = applyReplacements(text, replacements);
@@ -232,9 +229,7 @@ describe('applyReplacements', () => {
         { offset: 3, length: 5, newText: 'YYYYY' },
       ];
 
-      // Replacements are sorted by offset descending (3, then 0)
-      // First: offset 3, length 5 -> 'abcYYYYYij'
-      // Then: offset 0, length 5 -> 'XXXXXYYYij'
+      // Applied from the higher offset: 'abcYYYYYij', then 'XXXXXYYYij'
       const result = applyReplacements(text, replacements);
       expect(result).toBe('XXXXXYYYij');
     });

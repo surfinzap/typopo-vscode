@@ -1,14 +1,15 @@
-import { unified } from 'unified';
-import remarkParse from 'remark-parse';
-import remarkGfm from 'remark-gfm';
 import remarkFrontmatter from 'remark-frontmatter';
-import { visit, SKIP } from 'unist-util-visit';
+import remarkGfm from 'remark-gfm';
+import remarkParse from 'remark-parse';
 import { fixTypos, TypopoLocale } from 'typopo';
-import { MdastNode } from '../types/remark';
-import type { TextReplacement, TypopoConfig } from './text-processor';
-import { collectFrontmatterReplacements } from './frontmatter-processor';
+import { unified } from 'unified';
+import { SKIP, visit } from 'unist-util-visit';
 
-const PROCESSABLE_NODES = new Set([
+import { MdastNode } from '../types/remark';
+import { collectFrontmatterReplacements } from './frontmatter-processor';
+import type { TextReplacement, TypopoConfig } from './text-processor';
+
+export const PROCESSABLE_NODES = new Set([
   'paragraph',
   'heading',
   'blockquote',
@@ -20,30 +21,24 @@ const PROCESSABLE_NODES = new Set([
 
 const SKIP_NODES = new Set(['code', 'inlineCode', 'html', 'yaml', 'toml']);
 
-/**
- * Represents a segment of markdown content as either processable text or preserved structure.
- * Text tokens are processed by typopo for typography fixes.
- * Element tokens (markdown syntax, code, etc.) pass through unchanged.
- */
+/** A text token goes to typopo; an element token (Markdown syntax, code, HTML) passes through */
 interface Token {
   type:  'text' | 'element';
   value: string;
 }
 
 /**
- * Splits text containing blockquote continuation markers into text/element tokens.
- *
- * Remark's AST (Abstract syntax tree) includes blockquote markers (e.g., `\n  > `) in text node positions but strips
- * them from values. This reconstructs markers as element tokens so they pass through typopo
- * unchanged, preserving the original markdown structure.
- *
- * @param text - Text that may contain blockquote continuation markers
- * @returns Array of tokens with markers separated as 'element' type
- *
- * @example
- * Input: "Multiple\n  > lines"
- * Output: [{type: 'text', value: 'Multiple'}, {type: 'element', value: '\n  > '}, {type: 'text', value: 'lines'}]
- */
+  Split a text node on its line breaks, so that typopo never sees them or the blockquote markers
+
+  Context
+  A blockquote continuation marker is inside a text node's position but not in its value, so the source slice still holds it. It becomes an element token together with the line break. A marker only ever follows a line break: a `>` that starts the text is prose, such as the one after inline formatting.
+
+  Example
+  `a\n  > b` → text `a`, element `\n  > `, text `b`
+
+  Assumptions and Limitations
+  A leading `>` after a line break counts as a marker even outside a blockquote, on a line indented by four or more spaces. It stays in the output, but typopo sees the text on each side of it separately.
+*/
 function splitTextWithBlockquoteMarkers(text: string): Token[] {
   if (!text.includes('\n')) {
     return [{ type: 'text', value: text }];
@@ -55,11 +50,9 @@ function splitTextWithBlockquoteMarkers(text: string): Token[] {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
 
-    // Check if line starts with blockquote marker (optional whitespace + > + optional whitespace)
-    const markerMatch = line.match(/^([\s]*>[\s]*)/);
+    const markerMatch = i > 0 ? line.match(/^([\s]*>[\s]*)/) : null;
 
     if (i > 0) {
-      // Add newline + marker as element token (not processed by typopo)
       if (markerMatch) {
         tokens.push({ type: 'element', value: '\n' + markerMatch[1] });
       } else {
@@ -67,11 +60,9 @@ function splitTextWithBlockquoteMarkers(text: string): Token[] {
       }
     }
 
-    // Add text content (without marker if present)
     const textContent = markerMatch ? line.substring(markerMatch[1].length) : line;
     if (textContent.length > 0 || i === 0) {
-      // Always add token for first line (even if empty)
-      // For other lines, only add if non-empty
+      // The first line gets a token even when empty
       tokens.push({ type: 'text', value: textContent });
     }
   }
@@ -80,23 +71,35 @@ function splitTextWithBlockquoteMarkers(text: string): Token[] {
 }
 
 /**
- * Recursively tokenizes a parent AST node into text and element tokens.
- *
- * Walks the node tree and separates content into:
- * - Text tokens: Processable text content (subject to typopo fixes)
- * - Element tokens: Preserved content (markdown syntax, code blocks, inline code)
- *
- * Special handling for:
- * - Blockquote markers: Separated via splitTextWithBlockquoteMarkers()
- * - Image alt text: Processed inline with typopo
- * - Code/HTML nodes: Preserved exactly as-is
- *
- * @param node - Parent AST node to tokenize
- * @param documentText - Full document text for offset-based extraction
- * @param language - Language code for typopo processing
- * @param typopoConfig - Typopo configuration options
- * @returns Array of tokens representing the node's content
- */
+  Join adjacent text tokens, so that typopo sees them as one sentence
+
+  Context
+  A bare URL or email address is a link node without Markdown syntax around it. Its text would otherwise split the sentence, and typopo trims the spaces at the ends of each piece.
+
+  Example
+  `na www.tota.sk a` → one text token, not three
+*/
+function mergeTextTokens(tokens: Token[]): Token[] {
+  const merged: Token[] = [];
+
+  for (const token of tokens) {
+    const last = merged[merged.length - 1];
+    if (token.type === 'text' && last?.type === 'text') {
+      last.value += token.value;
+    } else {
+      merged.push({ ...token });
+    }
+  }
+
+  return merged;
+}
+
+/**
+  Split the source of an AST node into text and element tokens, recursing into its children
+
+  Context
+  The tokens joined give back the node's source: whatever lies between children is Markdown syntax and becomes an element token. Image alt text is the exception, fixed here because it is not a child node.
+*/
 export function tokenizeParentText(
   node: MdastNode,
   documentText: string,
@@ -116,7 +119,6 @@ export function tokenizeParentText(
     const childStart = child.position.start.offset;
     const childEnd = child.position.end.offset;
 
-    // Preserve markdown syntax between nodes
     if (childStart > lastPos) {
       const gap = documentText.substring(lastPos, childStart);
       if (gap.length > 0) {
@@ -129,24 +131,19 @@ export function tokenizeParentText(
       const splitTokens = splitTextWithBlockquoteMarkers(textContent);
       tokens.push(...splitTokens);
     } else if (SKIP_NODES.has(child.type)) {
-      // Preserve code/HTML nodes unchanged
       const elementText = documentText.substring(childStart, childEnd);
       tokens.push({ type: 'element', value: elementText });
     } else if (child.type === 'image') {
-      // Special handling for image nodes - process alt text
       const elementText = documentText.substring(childStart, childEnd);
 
-      // Find alt text in original markdown (between ![...])
       const altStartIndex = elementText.indexOf('![') + 2;
       const altEndIndex = elementText.indexOf('](');
 
       if (altStartIndex > 1 && altEndIndex > altStartIndex) {
-        // Extract and process alt text
         const originalAlt = elementText.substring(altStartIndex, altEndIndex);
         const processedAlt = fixTypos(originalAlt, language, typopoConfig);
 
         if (originalAlt !== processedAlt) {
-          // Reconstruct image with processed alt text
           const before = elementText.substring(0, altStartIndex);
           const after = elementText.substring(altEndIndex);
           tokens.push({ type: 'element', value: before + processedAlt + after });
@@ -154,7 +151,6 @@ export function tokenizeParentText(
           tokens.push({ type: 'element', value: elementText });
         }
       } else {
-        // Malformed or empty alt
         tokens.push({ type: 'element', value: elementText });
       }
     } else if (child.children) {
@@ -172,27 +168,18 @@ export function tokenizeParentText(
     }
   }
 
-  return tokens;
+  return mergeTextTokens(tokens);
 }
 
 /**
- * Runs the markdown visitor over an already-parsed AST and collects typography replacements.
- *
- * Visits PROCESSABLE_NODES (paragraphs, headings, lists, tables, blockquotes), tokenizes each
- * into text and element segments, applies typopo to text tokens with context awareness, and
- * returns replacements for changed nodes.
- *
- * An optional processElementToken callback lets callers (e.g. mdc-processor) post-process
- * element tokens — for example to fix MDC prop values embedded in ]{attrs} suffixes — without
- * duplicating the visitor logic.
- *
- * @param ast - The parsed MDAST root node
- * @param documentText - Full document text (needed for offset-based extraction)
- * @param language - Language code for typography rules
- * @param typopoConfig - Typopo configuration options
- * @param processElementToken - Optional hook to transform element token values
- * @returns Array of text replacements to apply to the document
- */
+  Collect the replacements that fix the prose of a parsed Markdown document
+
+  Context
+  Each changed block node (PROCESSABLE_NODES) yields one replacement covering all of it, and its descendants are not visited again.
+
+  @param documentText - the text the AST was parsed from; offsets point into it
+  @param processElementToken - transforms element tokens; processMdcText() fixes component props with it
+*/
 export function collectMarkdownReplacements(
   ast: any,
   documentText: string,
@@ -213,7 +200,6 @@ export function collectMarkdownReplacements(
 
       const tokens = tokenizeParentText(node, documentText, language, typopoConfig);
 
-      // Process text tokens with typopo, preserve element tokens unchanged
       const processedTokens = tokens.map((token, index) => {
         if (token.type === 'text') {
           const hasElementBefore = index > 0 && tokens[index - 1].type === 'element';
@@ -226,9 +212,9 @@ export function collectMarkdownReplacements(
 
           let processed;
 
-          // Context reconstruction: Typopo needs "word + space + word" to apply nbsp/em-dash rules
-          const dummyPrefix = 'x\uF8FFy'; // Short word for nbsp compatibility
-          const dummySuffix = 'wo\uF8FFrd'; // Standard context word
+          // typopo needs a word on both sides of a space to apply nbsp and dash rules, so dummy words stand in for the neighboring content
+          const dummyPrefix = 'x\uF8FFy'; // Short, so that typopo treats it as one for nbsp
+          const dummySuffix = 'wo\uF8FFrd';
 
           const isSimpleMarkdownDelimiter = (elementValue: string): boolean => {
             return /^(\*{1,3}|_{1,3}|~{2})$/.test(elementValue);
@@ -240,7 +226,7 @@ export function collectMarkdownReplacements(
                 const match = tokens[i].value.match(/(\S+)\s*$/);
                 if (match) return match[1];
               } else if (!isSimpleMarkdownDelimiter(tokens[i].value)) {
-                break; // Stop at inline code/HTML
+                break; // Inline code and HTML end the search
               }
             }
             return dummyPrefix;
@@ -284,12 +270,10 @@ export function collectMarkdownReplacements(
             );
             suffixContextAdded = true;
           } else {
-            // No context needed
             processed = fixTypos(token.value, language, typopoConfig);
           }
 
-          // Restore whitespace only on sides where context wasn't added
-          // (typopo may intentionally modify whitespace when context is provided)
+          // Put back the outer whitespace only where no context was added: with context, typopo changes it on purpose
           const processedLeadingMatch = processed.match(/^(\s+)/);
           const processedTrailingMatch = processed.match(/(\s+)$/);
 
@@ -303,7 +287,6 @@ export function collectMarkdownReplacements(
           return processed;
         }
 
-        // Element tokens: pass through, with optional caller-supplied transformation
         const elementValue = token.value;
         return processElementToken ? processElementToken(elementValue) : elementValue;
       });
@@ -326,21 +309,11 @@ export function collectMarkdownReplacements(
 }
 
 /**
- * Main entry point for processing markdown text with typography corrections.
- *
- * Uses unified/remark to parse markdown into an AST, then selectively applies typopo
- * to text content while preserving code blocks, inline code, HTML, and frontmatter.
- * Handles markdown-specific edge cases like blockquote markers and image alt text.
- *
- * The function tokenizes processable nodes (paragraphs, headings, lists, tables, blockquotes)
- * into text and element segments, applies typopo only to text tokens, then reassembles
- * the content with proper whitespace handling for markdown formatting.
- *
- * @param documentText - Full markdown document text to process
- * @param language - Language code for typography rules (e.g., 'en-us', 'de-de')
- * @param typopoConfig - Configuration options (removeLines, etc.)
- * @returns Array of text replacements to apply to the document
- */
+  Collect the replacements for a Markdown document parsed without remark-mdc
+
+  Context
+  Only the unit tests call this. The editor and the CLI go through processMdcText().
+*/
 export function processMarkdownText(
   documentText: string,
   language: TypopoLocale,

@@ -12,11 +12,23 @@ Bump packages on the branch you are on and prove nothing broke. Every package he
 
 ## Fixed exceptions
 
-`check-deps.mjs` has a `LOCKED` list; when the owner fixes a package, add it there and here with the reason and the condition for lifting it.
+`check-deps.mjs` has a `LOCKED` list, the packages `ncu` must not bump; when the owner fixes a package, add it there and here with the reason and the condition for lifting it.
 
-| Package | Why | Lifted when |
+| Package | Why | How it moves |
 | --- | --- | --- |
-| `@types/vscode` | The types decide which VS Code APIs compile. They move only together with `engines.vscode` and the `version` in `src/test/integration/run-integration-tests.ts`, the oldest VS Code the extension supports | the owner raises the minimum VS Code version; then all three move to the same version |
+| `@types/vscode` | The types decide which VS Code APIs compile, so they must match the oldest VS Code the extension supports | by the rule in *Minimum VS Code version*, never by `ncu` |
+
+## Minimum VS Code version
+
+The extension supports VS Code releases up to one year old. The floor is the newest stable `1.x.0` that was released at least 12 months before the day of the update; the helper prints it. Go by the release date, not by the month in the release's name: "December 2025" (1.108) shipped in January 2026.
+
+When the floor is above `engines.vscode`, move all three together, in step 2:
+
+- `engines.vscode` in `package.json`: `^1.x.0`
+- `@types/vscode` in `package.json`: `~1.x.0`. A `^` range would install newer types than the floor.
+- `version` in `src/test/integration/run-integration-tests.ts`: `1.x.0`
+
+Never lower the floor. A raised floor gets its own CHANGELOG line (step 5).
 
 Exact pins (`8.5.31` rather than `^8.5.31`) are not an exception: write every bumped version as a `^` range.
 
@@ -28,7 +40,7 @@ pnpm test
 node .claude/skills/typopo-vs-update-dependencies/check-deps.mjs
 ```
 
-The baseline must pass **before** any bump; a red one is not the update's fault, so stop and report it. Note the test count. `pnpm format` fails on `package.json` on HEAD for a known reason (`verification.md`): record its baseline output so a new failure can be told apart.
+The baseline must pass **before** any bump; a red one is not the update's fault, so stop and report it. Note the test count.
 
 The helper is read-only and needs network and `ncu`. Show the owner its output once, unedited. It lists the CI Node versions, `engines.vscode` against `@types/vscode`, minor/patch bumps and majors (each with the target's `engines.node`), exact pins, and stale `minimumReleaseAgeExclude` entries.
 
@@ -39,7 +51,7 @@ ncu -u --target minor --reject @types/vscode   # add --cooldown <n>m and further
 pnpm install
 ```
 
-If `ncu` is missing, use `pnpm dlx npm-check-updates`. Turn every exact pin from the report into a `^` range by hand. If `pnpm install` rejects a transitive version as too new, do not add an exclude; report it and leave it.
+Raise the VS Code floor first if *Minimum VS Code version* calls for it. If `ncu` is missing, use `pnpm dlx npm-check-updates`. Turn every exact pin from the report into a `^` range by hand. If `pnpm install` rejects a transitive version as too new, do not add an exclude; report it and leave it.
 
 pnpm may apply a release-age cooldown that `pnpm-workspace.yaml` does not set, and the helper does not see it. When a bumped package is too new, `pnpm install` succeeds but writes the package into `minimumReleaseAgeExclude` by itself. After every install, `git diff pnpm-workspace.yaml` must show no new exclude: otherwise revert that package to its previous range and list it as deferred until it is older.
 
@@ -50,7 +62,7 @@ A typopo bump is a user-facing change, not maintenance: it changes what the exte
 - Read its release notes (`https://github.com/surfinzap/typopo/releases/tag/<version>`) for every version between the two.
 - **A new locale** means the extension must offer it: follow *Registering new code → A new locale* in `.claude/rules/structure.md`. Propose those edits; the locale's description wording is the owner's call.
 - **A changed `fixTypos()` signature or `TypopoLocale` type** shows up in `pnpm test` (tsc). Fix the call sites in `src/processors/` and `src/cli.ts`.
-- **Changed output** shows up as failing assertions or snapshots. A changed expectation that matches the release notes is updated; anything else is a finding for the owner. Never update snapshots (`npx vitest run -u`) without reading the snapshot diff.
+- **Changed output** shows up as failing assertions. A changed expectation that matches the release notes is updated; anything else is a finding for the owner.
 
 ## 3. Verify
 
@@ -80,13 +92,15 @@ A major that changes what a tool covers or how it runs (esbuild, TypeScript, Vit
 
 ## 5. CHANGELOG
 
-Under the current unreleased version's section (`## X.Y.Z // …` at the top of `CHANGELOG.md`; if the top section is already released, ask the owner for the next version), in `### 📦️ Updates`, reusing the wording of earlier sections:
+Where the lines go, and what to do when the top version is already released: `.claude/rules/implementation.md` (*CHANGELOG*). The wording:
 
-- `- Bump Typopo package to its latest version ([X.Y.Z](https://github.com/surfinzap/typopo/releases/tag/X.Y.Z))`, if typopo moved. A new locale goes under `### ✨ New features` instead, as in 2.2.0.
+- `- Bump Typopo package to its latest version ([X.Y.Z](https://github.com/surfinzap/typopo/releases/tag/X.Y.Z))`, if typopo moved.
 - `- Bump devDependencies to their latest versions`, if anything else moved.
+- `- Require VS Code 1.x or newer`, if the floor moved.
 
 ## 6. Report
 
+- VS Code floor: from → to, or unchanged
 - bumped: minor/patch count, typopo's from → to, each major with its migration in one line
 - deferred: each package with the reason
 - test count before and after; integration suite result
