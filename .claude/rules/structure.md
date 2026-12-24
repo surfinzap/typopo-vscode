@@ -62,7 +62,7 @@ A new top-level file ships in the `.vsix` unless `.vscodeignore` lists it. `.npm
 | the layout of `src/test/` | this file: *Where everything else lives*; `implementation.md`: *Writing tests* |
 | `applyReplacements()` in `src/processors/text-processor.ts` | this file: *Where a change goes*; `implementation.md`: *Emitting replacements* |
 | `.vscodeignore`, `.npmignore`, `esbuild.config.mjs` | this file: *What ships where*; `AGENTS.md`: the opening paragraph |
-| `engines.vscode`, the `version` in `run-integration-tests.ts` | `AGENTS.md`: the `@types/vscode` gotcha; `typopo-vs-update-dependencies`: *Fixed exceptions* |
+| `engines.vscode`, the `version` in `run-integration-tests.ts` | `AGENTS.md`: the `@types/vscode` gotcha; `typopo-vs-update-dependencies`: *Minimum VS Code version* |
 | `package.json` scripts | `verification.md`; `typopo-vs-update-dependencies` (it runs the checks) |
 | `.husky/*`, `package.json` lint-staged, `.prettierrc`, `.editorconfig`, `eslint.config.mjs` | `verification.md`: *What runs without you*; for `.prettierrc`, `comments.md`: *Running text, not hard wraps* |
 | `.github/workflows/*`, `pnpm-workspace.yaml` | `verification.md`: *What runs without you*; `AGENTS.md`: the lint and pnpm gotchas; `typopo-vs-update-dependencies`: the Node floor |

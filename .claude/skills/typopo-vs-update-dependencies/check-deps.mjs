@@ -51,6 +51,15 @@ const ncu = (target, cooldown) => {
   return JSON.parse(run(`ncu ${flags.join(' ')}`) || '{}');
 };
 
+// The newest stable 1.x.0 released at least a year ago, see *Minimum VS Code version* in SKILL.md.
+const findVscodeFloor = () => {
+  const cutoff = new Date();
+  cutoff.setFullYear(cutoff.getFullYear() - 1);
+  return Object.entries(npmView('@types/vscode', 'time'))
+    .filter(([version, published]) => /^1\.\d+\.0$/.test(version) && Date.parse(published) <= cutoff)
+    .sort(([, a], [, b]) => Date.parse(b) - Date.parse(a))[0];
+};
+
 const readManifest = () => JSON.parse(readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 
 // Excludes whose version is now older than the cooldown; pnpm no longer needs them.
@@ -89,6 +98,8 @@ console.log(`CI Node: ${readCiNodes().join(', ')}`);
 console.log(
   `engines.vscode: ${manifest.engines?.vscode}   @types/vscode: ${current['@types/vscode']} (installed ${JSON.parse(readFileSync(path.join(ROOT, 'node_modules/@types/vscode/package.json'), 'utf8')).version})`
 );
+const [floor, floorDate] = findVscodeFloor();
+console.log(`VS Code floor (one year old): ${floor}, released ${floorDate.slice(0, 10)}`);
 console.log(`\nminor/patch (${Object.keys(minor).length})`);
 for (const [name, to] of Object.entries(minor)) console.log(line(name, to));
 console.log(`\nmajors (${Object.keys(majors).length})`);

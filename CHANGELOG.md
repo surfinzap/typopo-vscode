@@ -1,5 +1,11 @@
 # Changelog for Typopo VS Code extension
 
+## 2.3.2 // 2026-12-24
+
+### 📦️ Updates
+- Require VS Code 1.107 or newer
+- Bump devDependencies to their latest versions
+
 ## 2.3.1 // 2026-12-07
 
 ### 📦️ Updates

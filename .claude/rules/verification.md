@@ -10,7 +10,7 @@ node dist/cli.cjs --check src/test/fixtures/md-fixed.md # must exit 0 ("nothing 
 pnpm test:integration                                   # Mocha inside VS Code; opens a window
 ```
 
-- **`pnpm test:integration`** downloads the VS Code version pinned in `src/test/integration/run-integration-tests.ts` into `.vscode-test/` on first run. It is the only check that runs the extension itself; run it when a change touches `src/extension.ts`, `selection-helper.ts`, the processor selection, a setting, or a dependency.
+- **`pnpm test:integration`** downloads the VS Code version pinned in `src/test/integration/run-integration-tests.ts` into `.vscode-test/` on first run. It needs Node 24.5 or newer (`@vscode/test-electron`). It is the only check that runs the extension itself; run it when a change touches `src/extension.ts`, `selection-helper.ts`, the processor selection, a setting, or a dependency.
 - **Agent instructions.** Check the files that `structure.md` (*Agent instructions*) maps to what you changed, and update any that no longer hold.
 
 ## Other commands
