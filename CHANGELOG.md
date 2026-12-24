@@ -5,6 +5,7 @@
 ### 🐛 Fixes
 - Keep the spaces around a bare URL or email address in Markdown, MDX and MDC: `webové stránky www.tota.sk prepojené` was turned into `webové stránkywww.tota.skprepojené` and now stays as it is. The address is now fixed together with its sentence, as in a plain-text file, so typopo can also change characters inside it, e.g. quotes in a URL query.
 - Fix component props once in headings, table cells, emphasis, links, lists and blockquotes: `# Title :icon{label="wait..."} end` followed by `Next line.` became `# Title :icon{label="wait…"} endNext line.` and now keeps its lines. A block component inside a list item or blockquote also gets its props fixed now.
+- Keep a `>` that follows formatting, inline code, a link or a component in a paragraph of more than one line in Markdown, MDX and MDC: `**one** > two` followed by `and "c"` was turned into `**one**two` and `and “c”` and now keeps the `>` and the spaces around it.
 
 ### 📦️ Updates
 - Require VS Code 1.107 or newer

@@ -318,6 +318,29 @@ describe('MDC Processor / Assertion Tests', () => {
     }
   });
 
+  describe('A `>` in multiline prose (SHOULD change around it)', () => {
+    const testCases: Record<string, string> = {
+      // After an element on the first line, the `>` stays
+      '**one** > two\nand "c"':     '**one** > two\nand “c”',
+      '`one` > two\nand "c"':       '`one` > two\nand “c”',
+      '[one](u) > two\nand "c"':    '[one](u) > two\nand “c”',
+      'one :br > two\nand "c"':     'one :br > two\nand “c”',
+      '- **one** > two\n  and "c"': '- **one** > two\n  and “c”',
+      '> **one** > two\n> and "c"': '> **one** > two\n> and “c”',
+
+      // A marker after an element on the previous line is still a marker
+      '> **a**\n> "b"': '> **a**\n> “b”',
+    };
+
+    for (const [input, expected] of Object.entries(testCases)) {
+      it(`should keep the \`>\`: ${input}`, () => {
+        const result = applyReplacements(input, processMdcText(input, 'en-us', defaultConfig));
+        expect(result).toBe(expected);
+        expect(processMdcText(result, 'en-us', defaultConfig)).toEqual([]);
+      });
+    }
+  });
+
   describe('Comprehensive MDC fixture test', () => {
     it('should correctly process a complete MDC document', () => {
       const fixturesPath = join(__dirname, '../../fixtures');

@@ -31,13 +31,13 @@ interface Token {
   Split a text node on its line breaks, so that typopo never sees them or the blockquote markers
 
   Context
-  A blockquote continuation marker is inside a text node's position but not in its value, so the source slice still holds it. It becomes an element token together with the line break.
+  A blockquote continuation marker is inside a text node's position but not in its value, so the source slice still holds it. It becomes an element token together with the line break. A marker only ever follows a line break: a `>` that starts the text is prose, such as the one after inline formatting.
 
   Example
   `a\n  > b` → text `a`, element `\n  > `, text `b`
 
   Assumptions and Limitations
-  In a text with a line break, a leading `>` on any segment counts as a marker. The one in `**a** > b`, followed by another line, is dropped from the output.
+  A leading `>` after a line break counts as a marker even outside a blockquote, on a line indented by four or more spaces. It stays in the output, but typopo sees the text on each side of it separately.
 */
 function splitTextWithBlockquoteMarkers(text: string): Token[] {
   if (!text.includes('\n')) {
@@ -50,7 +50,7 @@ function splitTextWithBlockquoteMarkers(text: string): Token[] {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
 
-    const markerMatch = line.match(/^([\s]*>[\s]*)/);
+    const markerMatch = i > 0 ? line.match(/^([\s]*>[\s]*)/) : null;
 
     if (i > 0) {
       if (markerMatch) {
