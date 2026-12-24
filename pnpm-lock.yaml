@@ -78,8 +78,8 @@ importers:
         specifier: ^6.0.3
         version: 6.0.3
       typopo:
-        specifier: ^3.2.0
-        version: 3.2.0
+        specifier: ^3.2.1
+        version: 3.2.1
       unified:
         specifier: ^11.0.5
         version: 11.0.5
@@ -1562,8 +1562,8 @@ packages:
     engines: {node: '>=14.17'}
     hasBin: true
 
-  typopo@3.2.0:
-    resolution: {integrity: sha512-deCgsVaeNSP2i+20hy9Tl/ekI4t38cciGWuqFavK+vUAITAOsrxT7MNlgbXhQsX8zakqNjDtx/TRXBVYS0uqRQ==}
+  typopo@3.2.1:
+    resolution: {integrity: sha512-2hZsHrdFKM0frvLouw+rGAWz2AWPOEe0ayLNTReQ8cYLB3O14iG7nQ9So+60xzdru6TRpWR5VuwOCCgeoFMuiw==}
     engines: {node: '>=6.9.4'}
 
   undici-types@7.24.6:
@@ -3257,7 +3257,7 @@ snapshots:
 
   typescript@6.0.3: {}
 
-  typopo@3.2.0: {}
+  typopo@3.2.1: {}
 
   undici-types@7.24.6: {}
 
