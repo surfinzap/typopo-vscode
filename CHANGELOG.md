@@ -2,13 +2,14 @@
 
 ## 3.0.0 // 2026-12-24
 
-### ✨ New features
-- **Breaking:** Component props are no longer fixed by default in Markdown, MDX and MDC, because they can hold data: `::item{title="wait..." date="2013-11-08"}` was turned into `::item{title="wait…" date="2013–11–08"}` and now stays as it is. List the props that are prose in the new setting `typopo.componentProps`, or in `--component-props` on the command line: with `title` listed, the result is `::item{title="wait…" date="2013-11-08"}`. A listed prop is fixed in every component; only double-quoted values are fixed and names must match exactly, so `title` does not cover `:title`.
+### 💥 Breaking changes
+- Component props stay unchanged in Markdown, MDX and MDC, unless you list them in the new setting `typopo.componentProps` or in `--component-props` on the command line (both empty by default)\
+  with `title` listed: `::item{title="wait..." date="2013-11-08"}` → `::item{title="wait…" date="2013-11-08"}`
 
 ### 🐛 Fixes
-- Keep the spaces around a bare URL or email address in Markdown, MDX and MDC: `webové stránky www.tota.sk prepojené` was turned into `webové stránkywww.tota.skprepojené` and now stays as it is. The address is now fixed together with its sentence, as in a plain-text file, so typopo can also change characters inside it, e.g. quotes in a URL query.
-- Fix component props once in headings, table cells, emphasis, links, lists and blockquotes: `# Title :icon{label="wait..."} end` followed by `Next line.` became `# Title :icon{label="wait…"} endNext line.` and now keeps its lines. A block component inside a list item or blockquote also gets its props fixed now. Applies to props listed in `typopo.componentProps`.
-- Keep a `>` that follows formatting, inline code, a link or a component in a paragraph of more than one line in Markdown, MDX and MDC: `**one** > two` followed by `and "c"` was turned into `**one**two` and `and “c”` and now keeps the `>` and the spaces around it.
+- Spaces around a bare URL or email address are kept\
+  `See www.tota.sk today...` → `See www.tota.sk today…`
+- A `>` after bold text, inline code or a link is no longer deleted
 
 ### 📦️ Updates
 - Require VS Code 1.107 or newer
